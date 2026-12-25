@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <title>JobPilot AI Extension Settings</title>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', system-ui, sans-serif;
+      max-width: 520px;
+      margin: 40px auto;
+      padding: 24px;
+      background: #040d0a;
+      color: #ecfdf5;
+    }
+    .card {
+      background: rgba(10, 28, 22, 0.78);
+      border: 1px solid rgba(52, 211, 153, 0.28);
+      border-radius: 18px;
+      padding: 24px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+    }
+    h1 { font-size: 18px; margin: 0 0 6px; }
+    label { display: block; font-size: 12px; font-weight: 600; margin-top: 16px; color: #d1fae5; }
+    input[type="text"], textarea {
+      width: 100%;
+      margin-top: 6px;
+      padding: 9px 12px;
+      background: rgba(2, 10, 7, 0.8);
+      color: #ecfdf5;
+      border: 1px solid rgba(52, 211, 153, 0.25);
+      border-radius: 10px;
+      box-sizing: border-box;
+      font-family: inherit;
+    }
+    .check { display: flex; align-items: flex-start; gap: 10px; margin-top: 16px; font-size: 12px; color: #a7f3d0; }
+    button {
+      margin-top: 18px;
+      padding: 10px 18px;
+      background: linear-gradient(180deg, #34d399 0%, #059669 100%);
+      color: #022c22;
+      border: none;
+      border-radius: 10px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .note { font-size: 12px; color: #a7f3d0; opacity: 0.8; margin-top: 6px; line-height: 1.45; }
+    #saved { color: #34d399; font-size: 12px; margin-top: 12px; }
+  </style>
+</head>
+
+<body>
+  <div class="card">
+    <h1>JobPilot AI Extension Settings</h1>
+    <p class="note">Connect using your JobPilot AI Session Token (from Dashboard → Browser Extension). Never enter external job portal passwords.</p>
+    <label for="apiBaseUrl">Backend API Base URL</label>
+    <input type="text" id="apiBaseUrl" placeholder="http://localhost:5000/api" />
+    <label for="authToken">JobPilot Session Token</label>
+    <textarea id="authToken" rows="4" placeholder="Paste JWT token..."></textarea>
+    <div class="check">
+      <input type="checkbox" id="autoFillOnLoad" />
+      <span><strong>Auto-Fill &amp; Attach Resume Automatically on Page Load</strong><br/>Fills all standard fields, cover letter, dropdowns, and attaches your resume PDF/DOCX as soon as you open a supported employer form.</span>
+    </div>
+    <div class="check">
+      <input type="checkbox" id="autoSubmitEnabled" />
+      <span><strong>Permitted Auto-Submit (Opt-In)</strong><br/>When every required field is verified, resume is attached &amp; accepted, and zero OTP/CAPTCHA/legal declarations exist, automatically clicks the employer Submit button. Never submits twice and pauses on any error.</span>
+    </div>
+    <button id="saveBtn">Save Connection</button>
+    <div id="saved"></div>
+  </div>
+  <script src="options.js"></script>
+</body>
+
+</html>
