@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { Loader2, ArrowLeft } from 'lucide-react';
 import { Logo } from '@/components/Logo';
@@ -11,6 +11,7 @@ import { useAuth } from '@/context/AuthContext';
 export default function LoginPage() {
   const { login } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
@@ -22,8 +23,11 @@ export default function LoginPage() {
       const user = await login(email, password);
       toast.success(`Welcome back, ${user.name}`);
       if (user.role === 'admin') navigate('/admin');
-      else if (!user.onboardingCompleted) navigate('/onboarding');
-      else navigate('/dashboard');
+      else if (!user.onboardingCompleted) navigate('/onboarding', { state: location.state });
+      else {
+        const destination = (location.state as { returnTo?: string } | null)?.returnTo;
+        navigate(destination?.startsWith('/jobs') ? destination : '/dashboard', { replace: true });
+      }
     } catch (err: any) {
       toast.error(err.message || 'Sign in failed');
     } finally {
@@ -96,7 +100,7 @@ export default function LoginPage() {
 
         <p className="mt-5 text-center text-sm text-muted-foreground">
           New to JobPilot AI?{' '}
-          <Link to="/register" className="font-medium text-primary hover:underline">
+            <Link to="/register" state={location.state} className="font-medium text-primary hover:underline">
             Create free account
           </Link>
         </p>

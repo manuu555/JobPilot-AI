@@ -2,19 +2,26 @@ import React, { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { Search, SlidersHorizontal, AlertCircle, RotateCcw, RefreshCw } from 'lucide-react';
+import { Search, SlidersHorizontal, AlertCircle, RotateCcw, RefreshCw, BookmarkPlus, X } from 'lucide-react';
 import { api } from '@/lib/api';
 import { Input, Select, Label } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { JobCard } from '@/components/JobCard';
 import { EmptyState, Skeleton } from '@/components/ui/feedback';
 import type { Job } from '@/types';
+import { useAuth } from '@/context/AuthContext';
+import { readSavedSearches, writeSavedSearches, type SavedSearch, type SearchFilters } from '@/lib/savedSearches';
 
 const CITIES = ['all', 'Chennai', 'Bangalore', 'Hyderabad', 'Pune', 'Mumbai', 'Delhi NCR', 'Coimbatore', 'Kochi', 'Remote'];
 
 export default function JobsPage() {
   const [params] = useSearchParams();
   const qc = useQueryClient();
+  const { user } = useAuth();
+  const userId = user?.id || '';
+  const [savedSearches, setSavedSearches] = useState<SavedSearch[]>(() => readSavedSearches(userId));
+  const [searchName, setSearchName] = useState('');
+  const [showSaveSearch, setShowSaveSearch] = useState(false);
 
   const [q, setQ] = useState(params.get('q') || '');
   const [skill, setSkill] = useState('');
@@ -29,6 +36,42 @@ export default function JobsPage() {
   );
   const [page, setPage] = useState(1);
   const [syncingLive, setSyncingLive] = useState(false);
+
+  const currentFilters: SearchFilters = { q, skill, city, workMode, employmentType, graduationYear, fresherOnly, eligibleOnly, sortBy };
+  const updateSavedSearches = (next: SavedSearch[]) => {
+    if (!userId || !writeSavedSearches(userId, next)) {
+      toast.error('Could not save searches on this device.');
+      return false;
+    }
+    setSavedSearches(next);
+    return true;
+  };
+  const saveSearch = (event: React.FormEvent) => {
+    event.preventDefault();
+    const name = searchName.trim();
+    if (!name) return;
+    if (savedSearches.length >= 8) {
+      toast.error('Remove a saved search before adding another.');
+      return;
+    }
+    if (updateSavedSearches([...savedSearches, { id: crypto.randomUUID(), name, filters: currentFilters }])) {
+      setSearchName('');
+      setShowSaveSearch(false);
+      toast.success('Search saved on this device.');
+    }
+  };
+  const applySearch = ({ filters }: SavedSearch) => {
+    setQ(filters.q);
+    setSkill(filters.skill);
+    setCity(filters.city);
+    setWorkMode(filters.workMode);
+    setEmploymentType(filters.employmentType);
+    setGraduationYear(filters.graduationYear);
+    setFresherOnly(filters.fresherOnly);
+    setEligibleOnly(filters.eligibleOnly);
+    setSortBy(filters.sortBy);
+    setPage(1);
+  };
 
   const handleSyncLive = async () => {
     setSyncingLive(true);
@@ -111,9 +154,9 @@ export default function JobsPage() {
     <div className="space-y-6">
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Discover Live Jobs</h1>
+          <h1 className="text-2xl font-bold tracking-tight">Explore jobs</h1>
           <p className="text-sm text-muted-foreground">
-            India-only verified openings directly from official company career APIs (Razorpay, Meesho, CRED, Zeta, MongoDB, Stripe, Okta, Zscaler, Databricks, Twilio, GitLab & more) with real company logos.
+            Search openings by role, skill and location. Review the source and match details before applying.
           </p>
         </div>
         <Button onClick={handleSyncLive} disabled={syncingLive}>
@@ -121,6 +164,36 @@ export default function JobsPage() {
           {syncingLive ? 'Syncing Real Jobs...' : 'Sync Live Jobs'}
         </Button>
       </div>
+
+      <section className="glass-card-3d rounded-2xl p-4" aria-label="Saved searches">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="font-semibold">Saved searches</h2>
+            <p className="text-xs text-muted-foreground">Reuse your filters on this device.</p>
+          </div>
+          <Button size="sm" variant="outline" onClick={() => setShowSaveSearch(!showSaveSearch)}>
+            <BookmarkPlus className="h-4 w-4" /> Save current search
+          </Button>
+        </div>
+        {showSaveSearch && (
+          <form onSubmit={saveSearch} className="mt-3 flex gap-2">
+            <Input aria-label="Search name" placeholder="Name this search" value={searchName} maxLength={50} onChange={(e) => setSearchName(e.target.value)} required />
+            <Button type="submit" size="sm">Save</Button>
+          </form>
+        )}
+        {savedSearches.length > 0 && (
+          <div className="mt-3 flex flex-wrap gap-2">
+            {savedSearches.map((search) => (
+              <div key={search.id} className="glass-pill flex items-center rounded-full">
+                <button className="px-3 py-1.5 text-xs font-medium" onClick={() => applySearch(search)}>{search.name}</button>
+                <button className="rounded-full p-1.5" aria-label={'Remove ' + search.name} onClick={() => updateSavedSearches(savedSearches.filter((item) => item.id !== search.id))}>
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
 
       {data?.hasOnlyDemoData && (
         <div className="flex items-center gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">

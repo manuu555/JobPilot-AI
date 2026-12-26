@@ -163,7 +163,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
             <div className="hidden items-center gap-2 sm:flex">
               <span className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
                 <span className="h-2 w-2 rounded-full bg-emerald-500 dark:bg-emerald-400" />
-                India Verified Boards Live
+                Career workspace
               </span>
               {user?.role === 'admin' && <Badge variant="default">Admin</Badge>}
             </div>

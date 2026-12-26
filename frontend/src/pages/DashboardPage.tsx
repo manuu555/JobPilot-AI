@@ -18,6 +18,8 @@ import { Progress, Skeleton, EmptyState } from '@/components/ui/feedback';
 import { JobCard } from '@/components/JobCard';
 import { formatLabel, formatShortDate } from '@/lib/utils';
 import type { Job, JobMatch } from '@/types';
+import { useAuth } from '@/context/AuthContext';
+import { readRecentJobs } from '@/lib/recentJobs';
 
 interface DashboardData {
   stats: {
@@ -40,6 +42,8 @@ interface DashboardData {
 }
 
 export default function DashboardPage() {
+  const { user } = useAuth();
+  const recentViewed = readRecentJobs(user?.id || '');
   const { data, isLoading } = useQuery({
     queryKey: ['dashboard'],
     queryFn: () => api.get<DashboardData>('/dashboard'),
@@ -74,7 +78,7 @@ export default function DashboardPage() {
       {/* Header */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Career Overview</h1>
+          <h1 className="text-2xl font-bold tracking-tight">Career overview</h1>
           <p className="text-sm text-muted-foreground">
             Live India job openings, eligibility matches, and submitted application status.
           </p>
@@ -93,6 +97,23 @@ export default function DashboardPage() {
           </Button>
         </div>
       </div>
+
+      {recentViewed.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Recently viewed</CardTitle>
+            <CardDescription>Pick up where you left off on this device.</CardDescription>
+          </CardHeader>
+          <CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {recentViewed.map((job) => (
+              <Link key={job.id} to={'/jobs/' + encodeURIComponent(job.id)} className="rounded-xl border border-border p-3 transition-colors hover:bg-secondary">
+                <p className="font-semibold text-foreground">{job.title}</p>
+                <p className="mt-1 text-xs text-muted-foreground">{job.company} · {job.location}</p>
+              </Link>
+            ))}
+          </CardContent>
+        </Card>
+      )}
 
       {/* Transparent demo data notice */}
       {stats?.hasOnlyDemoData && (

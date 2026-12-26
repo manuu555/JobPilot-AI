@@ -1,5 +1,5 @@
 import React from 'react';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Toaster } from 'sonner';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
@@ -42,6 +42,7 @@ function ProtectedRoute({
   adminOnly?: boolean;
 }) {
   const { user, loading } = useAuth();
+  const location = useLocation();
   if (loading) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-background text-sm text-muted-foreground">
@@ -49,7 +50,7 @@ function ProtectedRoute({
       </div>
     );
   }
-  if (!user) return <Navigate to="/login" replace />;
+  if (!user) return <Navigate to="/login" state={{ returnTo: location.pathname + location.search }} replace />;
   if (adminOnly && user.role !== 'admin') return <Navigate to="/dashboard" replace />;
   return <AppLayout>{children}</AppLayout>;
 }
@@ -60,6 +61,19 @@ function ThemedToaster() {
 }
 
 export default function App() {
+  React.useEffect(() => {
+    const updateLight = (event: PointerEvent) => {
+      if (event.pointerType === 'touch' || !(event.target instanceof Element)) return;
+      const card = event.target.closest<HTMLElement>('.glass-card-3d, .career-preview, .career-feature');
+      if (!card) return;
+      const bounds = card.getBoundingClientRect();
+      card.style.setProperty('--light-x', `${event.clientX - bounds.left}px`);
+      card.style.setProperty('--light-y', `${event.clientY - bounds.top}px`);
+    };
+    document.addEventListener('pointermove', updateLight, { passive: true });
+    return () => document.removeEventListener('pointermove', updateLight);
+  }, []);
+
   return (
     <ThemeProvider>
       <QueryClientProvider client={queryClient}>

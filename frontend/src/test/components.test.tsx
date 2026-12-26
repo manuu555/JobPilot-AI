@@ -26,7 +26,8 @@ describe('JobPilot AI Frontend Components', () => {
         </AuthProvider>
       </ThemeProvider>
     );
-    expect(screen.getByText(/Your Next Job Starts/i)).toBeInTheDocument();
-    expect(screen.getAllByText(/Get Started Free/i).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByRole('heading', { name: /Find work that fits your skills/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Search jobs/i })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Create account/i })).toBeInTheDocument();
   });
 });

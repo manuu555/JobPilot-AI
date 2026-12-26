@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { Loader2, ArrowLeft } from 'lucide-react';
 import { Logo } from '@/components/Logo';
@@ -11,6 +11,7 @@ import { useAuth } from '@/context/AuthContext';
 export default function RegisterPage() {
   const { register } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -28,7 +29,7 @@ export default function RegisterPage() {
     try {
       await register({ name, email, password, graduationYear, consentAccepted });
       toast.success('Account created! Let us set up your profile.');
-      navigate('/onboarding');
+      navigate('/onboarding', { state: location.state });
     } catch (err: any) {
       toast.error(err.message || 'Registration failed');
     } finally {
@@ -127,7 +128,7 @@ export default function RegisterPage() {
 
         <p className="mt-5 text-center text-sm text-muted-foreground">
           Already have an account?{' '}
-          <Link to="/login" className="font-medium text-primary hover:underline">
+          <Link to="/login" state={location.state} className="font-medium text-primary hover:underline">
             Sign in
           </Link>
         </p>

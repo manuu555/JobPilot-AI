@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { Check, Loader2, Upload } from 'lucide-react';
 import { api } from '@/lib/api';
@@ -17,6 +17,7 @@ const ROLES = ['Software Engineer', 'SDE 1', 'Full Stack Developer', 'Frontend D
 
 export default function OnboardingPage() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { refreshUser } = useAuth();
   const [step, setStep] = useState(0);
   const [saving, setSaving] = useState(false);
@@ -120,7 +121,8 @@ export default function OnboardingPage() {
 
       await refreshUser();
       toast.success('Profile saved and job matches recomputed!');
-      navigate('/dashboard');
+      const destination = (location.state as { returnTo?: string } | null)?.returnTo;
+      navigate(destination?.startsWith('/jobs') ? destination : '/dashboard', { replace: true });
     } catch (err: any) {
       toast.error(err.message || 'Could not save onboarding data');
     } finally {

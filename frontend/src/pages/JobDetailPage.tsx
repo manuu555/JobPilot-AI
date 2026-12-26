@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
@@ -26,11 +26,14 @@ import { MatchScorePill } from '@/components/JobCard';
 import { CompanyLogo } from '@/components/CompanyLogo';
 import { formatLabel, formatShortDate } from '@/lib/utils';
 import type { Job, JobMatch } from '@/types';
+import { useAuth } from '@/context/AuthContext';
+import { recordRecentJob } from '@/lib/recentJobs';
 
 export default function JobDetailPage() {
   const { id } = useParams<{ id: string }>();
   const [searchParams] = useSearchParams();
   const qc = useQueryClient();
+  const { user } = useAuth();
 
   const [prepOpen, setPrepOpen] = useState(searchParams.get('apply') === 'true');
   const [preparing, setPreparing] = useState(false);
@@ -47,6 +50,13 @@ export default function JobDetailPage() {
     queryFn: () => api.get<{ job: Job; match: JobMatch | null; isSaved: boolean }>(`/jobs/${id}`),
     enabled: Boolean(id),
   });
+
+  useEffect(() => {
+    if (user?.id && data?.job) {
+      const job = data.job;
+      recordRecentJob(user.id, { id: job._id, title: job.title, company: job.company, location: job.location });
+    }
+  }, [user?.id, data?.job]);
 
   const handlePrepare = async () => {
     if (!id) return;

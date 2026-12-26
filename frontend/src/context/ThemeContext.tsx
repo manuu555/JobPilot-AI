@@ -12,7 +12,6 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     try {
       const saved = localStorage.getItem('jobpilot_theme') as Theme | null;
       if (saved === 'dark' || saved === 'light') return saved;
-      // Default to obsidian 3D glass theme so the official JobPilot AI logo shines
       return 'dark';
     } catch {
       return 'dark';
