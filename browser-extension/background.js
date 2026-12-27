@@ -21,6 +21,100 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     return true;
   }
 
+  if (message?.type === 'SET_AUTO_SUBMIT') {
+    chrome.storage.sync.set({ autoSubmitEnabled: Boolean(message.enabled) }, () => {
+      sendResponse({ ok: true, autoSubmitEnabled: Boolean(message.enabled) });
+    });
+    return true;
+  }
+
+  if (message?.type === 'GET_QUEUE_STATE') {
+    chrome.storage.local.get(['autoApplyQueue'], (res) => {
+      sendResponse({ ok: true, queue: res.autoApplyQueue || null });
+    });
+    return true;
+  }
+
+  if (message?.type === 'STOP_QUEUE') {
+    chrome.storage.local.remove(['autoApplyQueue'], () => {
+      sendResponse({ ok: true });
+    });
+    return true;
+  }
+
+  if (message?.type === 'START_QUEUE') {
+    getConfig().then(async ({ base, token }) => {
+      if (!token) {
+        sendResponse({ ok: false, error: 'Paste your JobPilot token in Extension Options first.' });
+        return;
+      }
+      try {
+        const res = await fetch(`${base}/applications?status=pending_review`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          sendResponse({ ok: false, error: `API returned HTTP ${res.status}. Refresh your token.` });
+          return;
+        }
+        const rawList = data.applications || data.items || [];
+        const jobs = rawList
+          .filter((a) => a.applyUrl && /^https?:\/\//i.test(a.applyUrl))
+          .map((a) => ({
+            applicationId: a._id,
+            company: a.company,
+            title: a.jobTitle,
+            applyUrl: a.applyUrl,
+            matchScore: a.matchScore || 0,
+          }));
+        if (!jobs.length) {
+          sendResponse({ ok: false, error: 'No pending_review jobs found. Run Search Jobs + Auto-Apply first.' });
+          return;
+        }
+        const queue = {
+          active: true,
+          jobs,
+          index: 0,
+          startedAt: new Date().toISOString(),
+        };
+        await chrome.storage.local.set({ autoApplyQueue: queue });
+        chrome.tabs.create({ url: jobs[0].applyUrl });
+        sendResponse({ ok: true, queue });
+      } catch (err) {
+        sendResponse({ ok: false, error: `Cannot reach JobPilot API: ${String(err)}` });
+      }
+    });
+    return true;
+  }
+
+  if (message?.type === 'NEXT_IN_QUEUE') {
+    chrome.storage.local.get(['autoApplyQueue'], async (res) => {
+      const q = res.autoApplyQueue;
+      if (!q?.active || !Array.isArray(q.jobs) || q.jobs.length === 0) {
+        sendResponse({ ok: false, error: 'Queue is empty.' });
+        return;
+      }
+      const nextIdx = (q.index || 0) + 1;
+      if (nextIdx >= q.jobs.length) {
+        await chrome.storage.local.remove(['autoApplyQueue']);
+        chrome.notifications?.create(`jp-queue-done-${Date.now()}`, {
+          type: 'basic',
+          iconUrl: 'icon.png',
+          title: 'JobPilot AI — Queue Complete',
+          message: `Finished opening all ${q.jobs.length} prepared application(s)! Check Applications for confirmations.`,
+          priority: 1,
+        });
+        sendResponse({ ok: true, done: true, queue: null });
+        return;
+      }
+      const updated = { ...q, index: nextIdx };
+      await chrome.storage.local.set({ autoApplyQueue: updated });
+      chrome.tabs.create({ url: updated.jobs[nextIdx].applyUrl });
+      sendResponse({ ok: true, done: false, queue: updated });
+    });
+    return true;
+  }
+
   if (message?.type === 'FETCH_PROFILE_PAYLOAD') {
     getConfig().then(async ({ base, token }) => {
       if (!token) {
@@ -278,6 +372,26 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
           }),
         });
         const data = await res.json().catch(() => ({}));
+        if (data?.updated) {
+          // If batch auto-apply queue is active, automatically advance to the next prepared job!
+          chrome.storage.local.get(['autoApplyQueue'], (qRes) => {
+            const q = qRes?.autoApplyQueue;
+            if (q?.active && Array.isArray(q.jobs) && q.index + 1 < q.jobs.length) {
+              const nextIdx = q.index + 1;
+              const nextJob = q.jobs[nextIdx];
+              chrome.storage.local.set({ autoApplyQueue: { ...q, index: nextIdx } }, () => {
+                chrome.notifications?.create(`jp-next-${Date.now()}`, {
+                  type: 'basic',
+                  iconUrl: 'icon.png',
+                  title: 'JobPilot AI — Applied! Opening Next Job',
+                  message: `Confirmed! Moving to ${nextJob.company} — ${nextJob.title} (${nextIdx + 1}/${q.jobs.length}).`,
+                  priority: 1,
+                });
+                setTimeout(() => chrome.tabs.create({ url: nextJob.applyUrl }), 2200);
+              });
+            }
+          });
+        }
         sendResponse({ ok: res.ok, ...data });
       } catch (err) {
         sendResponse({ ok: false, error: String(err) });

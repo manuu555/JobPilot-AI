@@ -33,7 +33,7 @@ router.get(
       googleGemini: {
         configured: Boolean(gemini),
         source: gemini?.source || null,
-        model: gemini?.model || 'gemini-2.0-flash',
+        model: gemini?.model || 'gemini-3.5-flash-lite',
       },
       gmailSmtp: {
         configured: Boolean(smtp),
@@ -87,7 +87,7 @@ router.put(
       update.geminiApiKeyEncrypted = existing.geminiApiKeyEncrypted;
     }
     if (body.geminiModel !== undefined) {
-      update.geminiModel = body.geminiModel.trim() || 'gemini-2.0-flash';
+      update.geminiModel = body.geminiModel.trim() || 'gemini-3.5-flash-lite';
     }
 
     await db.updateOne<UserIntegrationDoc>('user_integrations', { userId }, update, {
@@ -124,7 +124,7 @@ router.put(
       googleGemini: {
         configured: Boolean(gemini),
         source: gemini?.source || null,
-        model: gemini?.model || 'gemini-2.0-flash',
+        model: gemini?.model || 'gemini-3.5-flash-lite',
       },
     });
   })
@@ -176,6 +176,45 @@ router.post(
         `Gmail rejected the connection: ${err instanceof Error ? err.message : String(err)}. Double-check your 16-char Google App Password (no spaces) and 2-Step Verification.`
       );
     }
+  })
+);
+
+router.post(
+  '/test-gemini',
+  asyncHandler(async (req: AuthRequest, res) => {
+    const gemini = await getEffectiveGemini(req.user!.id);
+    if (!gemini?.apiKey) {
+      throw new AppError(400, 'No Gemini API key configured yet. Paste your key in backend/.env or Auto-Apply → Connect Gmail & Google Gemini.');
+    }
+    const start = Date.now();
+    const candidates = Array.from(new Set([gemini.model, 'gemini-3.5-flash-lite', 'gemini-3.8-flash']));
+    let lastStatus = 0;
+    for (const model of candidates) {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(gemini.apiKey)}`;
+      const r = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: 'Reply with strictly: READY' }] }],
+          generationConfig: { temperature: 0 },
+        }),
+      });
+      lastStatus = r.status;
+      if (r.ok) {
+        const data = (await r.json()) as any;
+        const reply = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || 'OK';
+        return res.json({
+          ok: true,
+          model,
+          source: gemini.source,
+          latencyMs: Date.now() - start,
+          reply,
+          message: `Gemini Live verified (${model} · ${Date.now() - start} ms)!`,
+        });
+      }
+      if (![404, 503, 429].includes(r.status)) break;
+    }
+    throw new AppError(400, `Gemini API check failed (HTTP ${lastStatus}). Verify your key in Google AI Studio.`);
   })
 );
 

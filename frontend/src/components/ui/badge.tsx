@@ -8,19 +8,19 @@ const badgeVariants = cva(
     variants: {
       variant: {
         default:
-          'border-sky-600/25 bg-sky-500/15 text-sky-900 dark:border-sky-300/35 dark:bg-sky-400/15 dark:text-sky-100',
+          'border-[#3B74EE]/30 bg-[#4B82FF]/12 text-[#1E3F99] dark:border-[#70A0FF]/35 dark:bg-[#4B82FF]/20 dark:text-[#DCE3EF]',
         secondary:
-          'border-slate-900/15 bg-slate-900/10 text-slate-800 dark:border-white/20 dark:bg-white/10 dark:text-slate-100',
+          'border-[#536684]/22 bg-[#DCE3EF]/80 text-[#1E263B] dark:border-[#98A9C4]/25 dark:bg-[#303D59]/75 dark:text-[#DCE3EF]',
         outline:
-          'border-slate-900/20 bg-white/55 text-slate-800 dark:border-white/25 dark:bg-white/5 dark:text-slate-100',
+          'border-[#536684]/25 bg-white/80 text-[#1E263B] dark:border-[#98A9C4]/30 dark:bg-[#1E263B]/75 dark:text-[#DCE3EF]',
         success:
-          'border-emerald-700/25 bg-emerald-500/15 text-emerald-900 dark:border-emerald-300/35 dark:bg-emerald-400/15 dark:text-emerald-100',
+          'border-emerald-600/25 bg-emerald-500/12 text-emerald-800 dark:border-emerald-400/35 dark:bg-emerald-500/15 dark:text-emerald-200',
         warning:
-          'border-amber-700/25 bg-amber-500/15 text-amber-900 dark:border-amber-300/35 dark:bg-amber-400/15 dark:text-amber-100',
+          'border-amber-600/25 bg-amber-500/12 text-amber-800 dark:border-amber-400/35 dark:bg-amber-500/15 dark:text-amber-200',
         danger:
-          'border-rose-700/25 bg-rose-500/15 text-rose-900 dark:border-rose-300/35 dark:bg-rose-400/15 dark:text-rose-100',
+          'border-rose-600/25 bg-rose-500/12 text-rose-800 dark:border-rose-400/35 dark:bg-rose-500/15 dark:text-rose-200',
         violet:
-          'border-indigo-700/25 bg-indigo-500/15 text-indigo-900 dark:border-indigo-300/35 dark:bg-indigo-400/15 dark:text-indigo-100',
+          'border-[#4B82FF]/35 bg-[#303D59]/12 text-[#1E263B] dark:border-[#98A9C4]/40 dark:bg-[#4B82FF]/22 dark:text-[#DCE3EF]',
       },
     },
     defaultVariants: {

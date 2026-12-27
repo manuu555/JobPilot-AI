@@ -1,7 +1,41 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import dotenv from 'dotenv';
 import { db } from '../db/database.js';
 import { env } from '../config/env.js';
 import { decryptBuffer, encryptBuffer } from '../utils/crypto.js';
 import type { UserIntegrationDoc } from '../models/types.js';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const dotEnvPath = path.resolve(__dirname, '../../.env');
+let lastDotEnvMtimeMs = 0;
+
+function refreshEnvFromDiskIfChanged(): void {
+  if (env.isTest) return;
+  try {
+    const stat = fs.statSync(dotEnvPath);
+    if (stat.mtimeMs === lastDotEnvMtimeMs) return;
+    lastDotEnvMtimeMs = stat.mtimeMs;
+    const parsed = dotenv.parse(fs.readFileSync(dotEnvPath, 'utf8'));
+    for (const key of [
+      'SMTP_HOST',
+      'SMTP_PORT',
+      'SMTP_USER',
+      'SMTP_PASS',
+      'SMTP_FROM',
+      'GEMINI_API_KEY',
+      'GEMINI_MODEL',
+      'GREENHOUSE_API_KEY',
+    ]) {
+      if (parsed[key] !== undefined && parsed[key].trim() !== '') {
+        process.env[key] = parsed[key].trim();
+      }
+    }
+  } catch {
+    // Missing or unreadable .env is non-fatal
+  }
+}
 
 export function encryptSecret(plain: string): string {
   return encryptBuffer(Buffer.from(plain, 'utf8')).toString('base64');
@@ -50,13 +84,19 @@ export async function getEffectiveSmtp(userId: string): Promise<EffectiveSmtpCon
       };
     }
   }
-  if (env.smtpHost && env.smtpUser && env.smtpPass) {
+  refreshEnvFromDiskIfChanged();
+  const host = process.env.SMTP_HOST?.trim() || env.smtpHost;
+  const user = process.env.SMTP_USER?.trim() || env.smtpUser;
+  const pass = process.env.SMTP_PASS?.trim() || env.smtpPass;
+  const port = Number(process.env.SMTP_PORT || env.smtpPort || 465);
+  const from = process.env.SMTP_FROM?.trim() || env.smtpFrom || user;
+  if (host && user && pass) {
     return {
-      host: env.smtpHost,
-      port: env.smtpPort,
-      user: env.smtpUser,
-      pass: env.smtpPass,
-      from: env.smtpFrom || env.smtpUser,
+      host,
+      port,
+      user,
+      pass,
+      from,
       source: 'server_env',
     };
   }
@@ -70,15 +110,16 @@ export async function getEffectiveGemini(userId: string): Promise<EffectiveGemin
     if (apiKey) {
       return {
         apiKey,
-        model: userCfg.geminiModel || 'gemini-2.0-flash',
+        model: userCfg.geminiModel || 'gemini-3.5-flash-lite',
         source: 'user',
       };
     }
   }
+  refreshEnvFromDiskIfChanged();
   if (process.env.GEMINI_API_KEY?.trim()) {
     return {
       apiKey: process.env.GEMINI_API_KEY.trim(),
-      model: process.env.GEMINI_MODEL?.trim() || 'gemini-2.0-flash',
+      model: process.env.GEMINI_MODEL?.trim() || 'gemini-3.5-flash-lite',
       source: 'server_env',
     };
   }

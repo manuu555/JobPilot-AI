@@ -1,14 +1,15 @@
 {
   "manifest_version": 3,
-  "name": "JobPilot AI — Auto-Fill & Resume Attach Assistant",
-  "version": "2.0.0",
-  "description": "Automatically fills job application fields, attaches your encrypted resume PDF/DOCX, flags custom questions & CAPTCHAs for review, and syncs real employer confirmations back to JobPilot AI.",
+  "name": "JobPilot AI — Smart Auto-Apply & Resume Assistant",
+  "version": "2.1.0",
+  "description": "Batch-opens prepared jobs, auto-fills fields with exact Gemini resume answers, attaches your verified PDF/DOCX resume, submits permitted blocker-free forms, and syncs real confirmations back to JobPilot AI.",
   "permissions": ["activeTab", "storage", "scripting", "notifications"],
   "host_permissions": [
     "http://localhost:5000/*",
     "http://127.0.0.1:5000/*",
     "https://boards.greenhouse.io/*",
     "https://job-boards.greenhouse.io/*",
+    "https://job-boards.eu.greenhouse.io/*",
     "https://jobs.lever.co/*",
     "https://jobs.ashbyhq.com/*",
     "https://jobs.smartrecruiters.com/*",
@@ -20,7 +21,12 @@
     "https://jobs.elastic.co/*",
     "https://careers.airbnb.com/*",
     "https://www.coinbase.com/*",
-    "https://careers.datadoghq.com/*"
+    "https://careers.datadoghq.com/*",
+    "https://gitlab.com/*",
+    "https://about.gitlab.com/*",
+    "https://razorpay.com/*",
+    "https://jobs.zscaler.com/*",
+    "https://careers.twilio.com/*"
   ],
   "background": {
     "service_worker": "background.js"

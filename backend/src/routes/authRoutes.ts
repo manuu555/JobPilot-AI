@@ -120,7 +120,7 @@ router.post(
       enabled: false,
       mode: 'smart_auto_apply',
       timezone: 'Asia/Kolkata',
-      discoveryIntervalMinutes: 30,
+      discoveryIntervalMinutes: 120,
       minMatchScore: 80,
       dailyApplicationLimit: 20,
       requireEligible: true,

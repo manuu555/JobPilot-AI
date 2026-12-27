@@ -3,7 +3,7 @@ import request from 'supertest';
 import { db } from '../db/database.js';
 import { createApp } from '../app.js';
 import { storageService } from '../services/storageService.js';
-import { runAutoPilotForUser } from '../services/autopilotService.js';
+import { extractRecruitingEmail, runAutoPilotForUser } from '../services/autopilotService.js';
 import { computeHybridMatch, isAutoApplyQualified } from '../services/matchingService.js';
 import { submitToAuthorizedGreenhouseApi, type SubmissionAdapter } from '../services/applicationSubmitter.js';
 import {
@@ -681,5 +681,19 @@ describe('Intelligent Automatic Resume Upload & Security', () => {
     expect(out.confirmationId).toBe('GH-987654');
     expect(out.resumeAttachVerified).toBe(true);
     delete process.env.GREENHOUSE_API_KEY;
+  });
+
+  it('extractRecruitingEmail rejects ADA/accommodation HR emails and accepts direct-apply emails', () => {
+    const rubrikAda =
+      'If you require assistance during the application process or to perform your job, please contact <a href="mailto:hr@rubrik.com">hr@rubrik.com</a>. Accommodations may include changes to the hiring process.';
+    expect(extractRecruitingEmail(rubrikAda)).toBeNull();
+
+    const fraudNotice =
+      'Report any suspicious recruiting scam emails to hiring@examplecorp.com immediately.';
+    expect(extractRecruitingEmail(fraudNotice)).toBeNull();
+
+    const directApply =
+      'Interested fresher candidates can send your resume directly to careers@indiastartup.in to apply for Software Engineer.';
+    expect(extractRecruitingEmail(directApply)).toBe('careers@indiastartup.in');
   });
 });

@@ -40,6 +40,28 @@ function tokenize(text: string): Set<string> {
   );
 }
 
+export async function getPrimaryApprovedResumeText(userId: string): Promise<{
+  resumeId: string;
+  fileName: string;
+  versionLabel: string;
+  extractedText: string;
+} | null> {
+  const resumes = await db.find<ResumeDoc>('resumes', { userId }, { sort: { updatedAt: -1 } });
+  const approved = resumes.filter((r) => r.isApproved && r.extractedText?.trim());
+  const pick =
+    approved.find((r) => r.isPrimary) ||
+    approved[0] ||
+    resumes.find((r) => r.isPrimary && r.extractedText?.trim()) ||
+    resumes.find((r) => r.extractedText?.trim());
+  if (!pick) return null;
+  return {
+    resumeId: pick._id,
+    fileName: pick.fileName,
+    versionLabel: pick.versionLabel,
+    extractedText: pick.extractedText.slice(0, 12000),
+  };
+}
+
 /**
  * Verifies real binary magic bytes so spoofed `.exe`/`.txt` files renamed to `.pdf`/`.docx` are rejected.
  */

@@ -1,8 +1,10 @@
-import React from 'react';
-import { Link } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
-import { ArrowRight, AlertCircle, Bell, ListChecks, CheckCircle2 } from 'lucide-react';
+import React, { useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { toast } from 'sonner';
+import { ArrowRight, AlertCircle, Bell, ListChecks, CheckCircle2, Chrome, Play, Loader2, ShieldCheck, Zap, Clock } from 'lucide-react';
 import {
+  OverviewIcon,
   JobsIcon,
   TargetMatchIcon,
   SavedIcon,
@@ -42,8 +44,62 @@ interface DashboardData {
 }
 
 export default function DashboardPage() {
+<<<<<<< Updated upstream
   const { user } = useAuth();
   const recentViewed = readRecentJobs(user?.id || '');
+=======
+  const navigate = useNavigate();
+  const qc = useQueryClient();
+  const [launchingChrome, setLaunchingChrome] = useState(false);
+
+  const { data: autopilotStatus } = useQuery({
+    queryKey: ['autopilot-status'],
+    queryFn: () =>
+      api.get<{
+        enabled: boolean;
+        minMatchScore: number;
+        dailyApplicationLimit: number;
+        successfulToday: number;
+        remainingToday: number;
+        discoveryIntervalMinutes: number;
+        jobsDiscovered: number;
+        eligibleJobsCount: number;
+        geminiConfigured: boolean;
+        smtpEmailConfigured: boolean;
+        nextScheduledRunAt?: string | null;
+      }>('/autopilot/status'),
+    refetchInterval: 15000,
+  });
+
+  const { data: browserState } = useQuery({
+    queryKey: ['browser-apply-status'],
+    queryFn: () =>
+      api.get<{
+        session: {
+          running: boolean;
+          currentIndex: number;
+          totalJobs: number;
+          currentStep: string;
+        } | null;
+      }>('/applications/browser-apply/status'),
+    refetchInterval: 4000,
+  });
+
+  const launchChromeFromDashboard = async () => {
+    setLaunchingChrome(true);
+    try {
+      await api.post('/applications/browser-apply', { autoSubmit: true });
+      toast.success('Live Chrome Auto-Apply queue started!');
+      qc.invalidateQueries({ queryKey: ['browser-apply-status'] });
+      navigate('/automation');
+    } catch (err: any) {
+      toast.error(err.message || 'Could not start Chrome Auto-Apply');
+    } finally {
+      setLaunchingChrome(false);
+    }
+  };
+
+>>>>>>> Stashed changes
   const { data, isLoading } = useQuery({
     queryKey: ['dashboard'],
     queryFn: () => api.get<DashboardData>('/dashboard'),
@@ -65,23 +121,34 @@ export default function DashboardPage() {
 
   const stats = data?.stats;
   const kpis = [
-    { label: 'Verified Jobs', value: stats?.totalDiscoveredJobs ?? 0, Icon: JobsIcon, to: '/jobs' },
-    { label: 'Eligible Matches', value: stats?.matchingJobs ?? 0, Icon: TargetMatchIcon, to: '/jobs?eligibleOnly=true&sortBy=match' },
-    { label: 'Saved Roles', value: stats?.savedJobs ?? 0, Icon: SavedIcon, to: '/saved' },
-    { label: 'Applied', value: stats?.applicationsSubmitted ?? 0, Icon: AppliedIcon, to: '/applications' },
-    { label: 'Assessments', value: stats?.assessments ?? 0, Icon: AssessmentIcon, to: '/applications?status=assessment' },
-    { label: 'Interviews', value: stats?.interviews ?? 0, Icon: InterviewsIcon, to: '/interviews' },
+    { label: 'Verified Jobs', hint: 'India live boards', value: stats?.totalDiscoveredJobs ?? 0, Icon: JobsIcon, to: '/jobs' },
+    { label: 'Eligible Roles', hint: 'Score ≥ 80%', value: stats?.matchingJobs ?? 0, Icon: TargetMatchIcon, to: '/jobs?eligibleOnly=true&sortBy=match' },
+    { label: 'Saved Roles', hint: 'Bookmarked', value: stats?.savedJobs ?? 0, Icon: SavedIcon, to: '/saved' },
+    { label: 'Applied', hint: 'Confirmed WEB', value: stats?.applicationsSubmitted ?? 0, Icon: AppliedIcon, to: '/applications' },
+    { label: 'Assessments', hint: 'Active tests', value: stats?.assessments ?? 0, Icon: AssessmentIcon, to: '/applications?status=assessment' },
+    { label: 'Interviews', hint: 'Prep rounds', value: stats?.interviews ?? 0, Icon: InterviewsIcon, to: '/interviews' },
   ];
 
   return (
     <div className="space-y-6">
       {/* Header */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+<<<<<<< Updated upstream
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Career overview</h1>
           <p className="text-sm text-muted-foreground">
             Live India job openings, eligibility matches, and submitted application status.
           </p>
+=======
+        <div className="flex items-center gap-3.5">
+          <OverviewIcon className="h-11 w-11" />
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight">Career Overview</h1>
+            <p className="text-sm text-muted-foreground">
+              Live India job openings, eligibility matches, and submitted application status.
+            </p>
+          </div>
+>>>>>>> Stashed changes
         </div>
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" size="sm" asChild>
@@ -135,16 +202,100 @@ export default function DashboardPage() {
           <Link
             key={k.label}
             to={k.to}
-            className="glass-card-3d group rounded-2xl p-4"
+            className="glass-card-3d group relative flex min-h-[112px] flex-col justify-between overflow-hidden rounded-[22px] p-4 before:pointer-events-none before:absolute before:inset-x-5 before:top-0 before:h-px before:bg-gradient-to-r before:from-transparent before:via-[#DCE3EF]/50 before:to-transparent"
           >
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-medium text-muted-foreground">{k.label}</span>
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <span className="block truncate text-xs font-semibold text-foreground/90">{k.label}</span>
+                <span className="block truncate text-[10px] text-muted-foreground">{k.hint}</span>
+              </div>
               <k.Icon className="h-9 w-9 shrink-0 transition-transform group-hover:scale-105" />
             </div>
-            <p className="mt-2.5 text-2xl font-extrabold tracking-tight text-foreground">{k.value}</p>
+            <p className="mt-2 text-2xl font-extrabold tracking-tight text-foreground tabular-nums">{k.value}</p>
           </Link>
         ))}
       </div>
+
+      {/* Smart Auto-Apply Mission Control */}
+      <Card className="border-[#536684]/35 dark:border-[#98A9C4]/30">
+        <CardContent className="pt-5">
+          <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
+            <div className="space-y-1.5 min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#536684]/35 bg-[#303D59]/15 px-2.5 py-0.5 text-[11px] font-semibold text-[#1E263B] dark:border-[#98A9C4]/35 dark:bg-[#536684]/35 dark:text-[#DCE3EF]">
+                  <ShieldCheck className="h-3.5 w-3.5" />
+                  {autopilotStatus?.enabled ? 'Smart Auto-Apply Armed' : 'Smart Auto-Apply Paused'}
+                </span>
+                <span className="text-xs text-muted-foreground">
+                  Match ≥{autopilotStatus?.minMatchScore ?? 80}% · Sync every{' '}
+                  {autopilotStatus?.discoveryIntervalMinutes ?? 120}m · Gemini{' '}
+                  {autopilotStatus?.geminiConfigured ? 'Live' : 'Offline'}
+                </span>
+                {autopilotStatus?.nextScheduledRunAt && (
+                  <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+                    <Clock className="h-3 w-3" />
+                    Next sync{' '}
+                    {new Date(autopilotStatus.nextScheduledRunAt).toLocaleTimeString('en-IN', {
+                      timeZone: 'Asia/Kolkata',
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    })}{' '}
+                    IST
+                  </span>
+                )}
+              </div>
+              <p className="text-sm font-semibold text-foreground">
+                Daily IST Quota: {autopilotStatus?.successfulToday ?? 0} /{' '}
+                {autopilotStatus?.dailyApplicationLimit ?? 20} confirmed submissions today
+                <span className="ml-2 font-normal text-muted-foreground">
+                  ({autopilotStatus?.remainingToday ?? 20} slots remaining)
+                </span>
+              </p>
+              <div className="max-w-md pt-0.5">
+                <Progress
+                  value={Math.min(
+                    100,
+                    Math.round(
+                      ((autopilotStatus?.successfulToday ?? 0) /
+                        Math.max(1, autopilotStatus?.dailyApplicationLimit ?? 20)) *
+                        100
+                    )
+                  )}
+                />
+              </div>
+              {browserState?.session?.running && (
+                <p className="text-xs font-medium text-emerald-700 dark:text-emerald-300">
+                  ● Live Chrome Queue ({browserState.session.currentIndex}/
+                  {browserState.session.totalJobs}): {browserState.session.currentStep}
+                </p>
+              )}
+            </div>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <Button variant="outline" size="sm" asChild>
+                <Link to="/jobs">
+                  <Zap className="h-4 w-4 text-primary" /> Search & Auto-Apply
+                </Link>
+              </Button>
+              {browserState?.session?.running ? (
+                <Button size="sm" asChild>
+                  <Link to="/automation">
+                    <Chrome className="h-4 w-4" /> Monitor Chrome Queue
+                  </Link>
+                </Button>
+              ) : (
+                <Button size="sm" onClick={launchChromeFromDashboard} disabled={launchingChrome}>
+                  {launchingChrome ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Play className="h-4 w-4" />
+                  )}
+                  Launch Chrome Auto-Apply
+                </Button>
+              )}
+            </div>
+          </div>
+        </CardContent>
+      </Card>
 
       {/* Profile completion + AI recommendations */}
       <div className="grid gap-5 lg:grid-cols-3">

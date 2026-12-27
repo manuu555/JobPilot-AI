@@ -52,7 +52,7 @@ router.post(
       }
     }
 
-    const prep = await generateInterviewPrep({ company, role, skills, description });
+    const prep = await generateInterviewPrep({ company, role, skills, description }, req.user!.id);
     const interview = await db.insert<InterviewDoc>('interviews', {
       userId: req.user!.id,
       jobId: body.jobId,

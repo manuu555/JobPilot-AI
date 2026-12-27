@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import {
+  Chrome,
   ClipboardCheck,
   ExternalLink,
   MailCheck,
@@ -12,6 +13,8 @@ import {
   MessageSquareText,
   ShieldAlert,
   CheckCircle2,
+  Sparkles,
+  Trash2,
 } from 'lucide-react';
 import { api } from '@/lib/api';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -20,6 +23,7 @@ import { Button } from '@/components/ui/button';
 import { Input, Select, Textarea } from '@/components/ui/input';
 import { EmptyState, Skeleton } from '@/components/ui/feedback';
 import { ApplicationStatusBadge } from '@/components/JobCard';
+import { AppliedIcon } from '@/components/NavIcons';
 import { CompanyLogo } from '@/components/CompanyLogo';
 import { inferDomainForName } from '@/lib/logos';
 import { formatLabel, formatShortDate } from '@/lib/utils';
@@ -48,18 +52,45 @@ const QUICK_FILTERS = [
 ];
 
 export default function ApplicationsPage() {
+  const navigate = useNavigate();
   const [params] = useSearchParams();
   const [statusFilter, setStatusFilter] = useState(params.get('filter') || params.get('status') || 'all');
   const [confirmDrafts, setConfirmDrafts] = useState<Record<string, string>>({});
   const [reviewApp, setReviewApp] = useState<ApplicationRecord | null>(null);
   const [reviewAnswers, setReviewAnswers] = useState<any[]>([]);
   const [loadingAnswers, setLoadingAnswers] = useState(false);
+  const [cleaning, setCleaning] = useState(false);
   const qc = useQueryClient();
+
+  const { data: analytics } = useQuery({
+    queryKey: ['applications-analytics'],
+    queryFn: () =>
+      api.get<{
+        funnel: { discovered: number; targetMatched: number; eligible80: number; prepared: number; applied: number; interviews: number; failed: number };
+        topCompanies: Array<{ company: string; count: number }>;
+        topSkillGaps: Array<{ skill: string; count: number }>;
+      }>('/applications/analytics'),
+  });
 
   const refresh = () => {
     qc.invalidateQueries({ queryKey: ['applications'] });
+    qc.invalidateQueries({ queryKey: ['applications-analytics'] });
     qc.invalidateQueries({ queryKey: ['dashboard'] });
     qc.invalidateQueries({ queryKey: ['notifications'] });
+  };
+
+  const handleCleanupIneligible = async () => {
+    if (!window.confirm('Remove ONLY unsubmitted pending_review drafts for senior/ineligible/non-target roles? Confirmed/applied records are NEVER touched.')) return;
+    setCleaning(true);
+    try {
+      const res = await api.post<{ message: string }>('/applications/cleanup-ineligible', {});
+      toast.success(res.message);
+      refresh();
+    } catch (err: any) {
+      toast.error(err.message);
+    } finally {
+      setCleaning(false);
+    }
   };
 
   const saveConfirmation = async (app: ApplicationRecord) => {
@@ -173,11 +204,14 @@ export default function ApplicationsPage() {
   return (
     <div className="space-y-6">
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Applications</h1>
-          <p className="text-sm text-muted-foreground">
-            Track live workflows, complete OTP/CAPTCHA steps, review AI answers, retry failed attempts, and verify confirmations.
-          </p>
+        <div className="flex items-start gap-3.5">
+          <AppliedIcon className="mt-0.5 h-11 w-11" />
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight">Applications</h1>
+            <p className="text-sm text-muted-foreground">
+              Track live workflows, complete OTP/CAPTCHA steps, review AI answers, retry failed attempts, and verify confirmations.
+            </p>
+          </div>
         </div>
         <Select
           className="w-full sm:w-52"
@@ -190,6 +224,56 @@ export default function ApplicationsPage() {
           ))}
         </Select>
       </div>
+
+      {/* AI Pipeline Analytics & Skill-Gap Intelligence */}
+      {analytics?.funnel && (
+        <div className="glass-panel rounded-[24px] p-4 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground">
+              <Sparkles className="h-3.5 w-3.5 text-primary" /> Live Hiring Funnel &amp; Skill Intelligence
+            </p>
+            <Button size="sm" variant="outline" onClick={handleCleanupIneligible} disabled={cleaning}>
+              <Trash2 className="h-3.5 w-3.5" />
+              {cleaning ? 'Cleaning...' : 'Clean Ineligible Drafts'}
+            </Button>
+          </div>
+          <div className="grid grid-cols-3 gap-2 sm:grid-cols-6 text-center text-xs">
+            {[
+              { label: 'Live Jobs', val: analytics.funnel.discovered },
+              { label: 'Target Roles', val: analytics.funnel.targetMatched },
+              { label: 'Eligible ≥80%', val: analytics.funnel.eligible80 },
+              { label: 'Prepared', val: analytics.funnel.prepared },
+              { label: 'Applied', val: analytics.funnel.applied },
+              { label: 'Interviews', val: analytics.funnel.interviews },
+            ].map((step) => (
+              <div key={step.label} className="glass-pill rounded-2xl px-2 py-2">
+                <p className="text-lg font-bold text-foreground">{step.val}</p>
+                <p className="text-[10px] text-muted-foreground">{step.label}</p>
+              </div>
+            ))}
+          </div>
+          {(analytics.topSkillGaps?.length > 0 || analytics.topCompanies?.length > 0) && (
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px] text-muted-foreground">
+              {analytics.topCompanies?.length > 0 && (
+                <span>
+                  Top hiring:{' '}
+                  <strong className="text-foreground">
+                    {analytics.topCompanies.slice(0, 4).map((c) => `${c.company} (${c.count})`).join(' · ')}
+                  </strong>
+                </span>
+              )}
+              {analytics.topSkillGaps?.length > 0 && (
+                <span>
+                  Add to resume:{' '}
+                  <strong className="text-primary">
+                    {analytics.topSkillGaps.slice(0, 4).map((g) => g.skill).join(', ')}
+                  </strong>
+                </span>
+              )}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Quick Filter Pills */}
       <div className="flex flex-wrap gap-2">
@@ -220,32 +304,42 @@ export default function ApplicationsPage() {
               {pending.length} application{pending.length > 1 ? 's are' : ' is'} awaiting action or employer submission
             </p>
             <p className="mt-0.5 text-muted-foreground">
-              Click <strong>Open</strong> on each row to finish with Chrome Extension v2.0 (auto-fills fields, verifies resume, alerts on OTP/CAPTCHA).
+              Launch <strong>Live Chrome Auto-Apply</strong> to automatically fill, attach your verified PDF resume, and submit pending forms one by one.
             </p>
           </div>
           <div className="flex flex-wrap gap-2 shrink-0">
             <Button
               size="sm"
-              onClick={() => {
-                if (pending[0].applyUrl) window.open(pending[0].applyUrl, '_blank', 'noopener,noreferrer');
-                toast.success(`Opened ${pending[0].company} form!`);
+              onClick={async () => {
+                try {
+                  await api.post('/applications/browser-apply', {
+                    jobId: pending[0].jobId,
+                    autoSubmit: true,
+                  });
+                  toast.success(`Launched Chrome Auto-Apply for ${pending[0].company}!`);
+                  navigate('/automation');
+                } catch (err: any) {
+                  toast.error(err.message || 'Could not launch Chrome Auto-Apply');
+                }
               }}
             >
-              Submit Next ({pending[0].company}) <ExternalLink className="h-3.5 w-3.5" />
+              <Chrome className="h-3.5 w-3.5" /> Auto-Apply ({pending[0].company})
             </Button>
             {pending.length > 1 && (
               <Button
                 size="sm"
                 variant="outline"
-                onClick={() => {
-                  const batch = pending.slice(0, 5);
-                  batch.forEach((a) => {
-                    if (a.applyUrl) window.open(a.applyUrl, '_blank', 'noopener,noreferrer');
-                  });
-                  toast.success(`Opened ${batch.length} forms for assisted auto-fill!`);
+                onClick={async () => {
+                  try {
+                    await api.post('/applications/browser-apply', { autoSubmit: true });
+                    toast.success(`Started Live Chrome Queue (${pending.length} pending)!`);
+                    navigate('/automation');
+                  } catch (err: any) {
+                    toast.error(err.message || 'Could not start Chrome queue');
+                  }
                 }}
               >
-                Open Next {Math.min(5, pending.length)}
+                <Play className="h-3.5 w-3.5 text-primary" /> Launch Chrome Queue ({pending.length})
               </Button>
             )}
           </div>
@@ -336,10 +430,15 @@ export default function ApplicationsPage() {
                       </td>
                       <td className="px-4 py-3 text-xs">
                         {app.confirmationId ? (
-                          <span className="inline-flex items-center gap-1 font-mono text-emerald-700 dark:text-emerald-400">
-                            <MailCheck className="h-3.5 w-3.5 shrink-0" />
-                            {app.confirmationId}
-                          </span>
+                          <div className="space-y-0.5">
+                            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 font-mono text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+                              <MailCheck className="h-3 w-3 shrink-0" />
+                              {app.confirmationId}
+                            </span>
+                            <p className="text-[10px] text-emerald-700/80 dark:text-emerald-300/80">
+                              Verified Employer Receipt
+                            </p>
+                          </div>
                         ) : (
                           <div className="flex items-center gap-1.5 min-w-[165px]">
                             <Input
@@ -391,6 +490,27 @@ export default function ApplicationsPage() {
                           {app.status === 'failed' && (
                             <Button size="sm" variant="outline" onClick={() => handleRetry(app)}>
                               <RotateCcw className="h-3.5 w-3.5" /> Retry
+                            </Button>
+                          )}
+                          {!isTerminalApplied && app.status !== 'withdrawn' && (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              title="Open & auto-fill this exact job in Live Chrome"
+                              onClick={async () => {
+                                try {
+                                  await api.post('/applications/browser-apply', {
+                                    jobId: app.jobId,
+                                    autoSubmit: true,
+                                  });
+                                  toast.success(`Launched Chrome Auto-Apply for ${app.company}`);
+                                  navigate('/automation');
+                                } catch (err: any) {
+                                  toast.error(err.message || 'Could not launch Chrome Auto-Apply');
+                                }
+                              }}
+                            >
+                              <Chrome className="h-3.5 w-3.5 text-primary" /> Auto-Apply
                             </Button>
                           )}
                           {!isTerminalApplied && app.status !== 'withdrawn' && (

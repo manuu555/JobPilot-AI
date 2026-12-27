@@ -24,8 +24,12 @@ import {
   SUCCESSFUL_STATUSES,
 } from '../services/quotaService.js';
 import { computeHybridMatch } from '../services/matchingService.js';
-import { getSchedulerStatus } from '../queues/ingestionQueue.js';
-import { getEffectiveSmtp } from '../services/integrationService.js';
+import {
+  getSchedulerStatus,
+  rescheduleDiscoveryInterval,
+  runDiscoveryAndAutoApplyCycle,
+} from '../queues/ingestionQueue.js';
+import { getEffectiveGemini, getEffectiveSmtp } from '../services/integrationService.js';
 import { recordAudit } from '../services/auditService.js';
 import type {
   ApplicationDoc,
@@ -75,10 +79,12 @@ const experienceSchema = z.object({
 
 const profileUpdateSchema = z.object({
   fullName: z.string().min(2).max(120).optional(),
+  email: z.string().email().max(160).optional(),
   phone: z.string().max(30).optional(),
   city: z.string().max(80).optional(),
   state: z.string().max(80).optional(),
   country: z.string().max(80).optional(),
+  homeAddress: z.string().max(300).optional().or(z.literal('')),
   headline: z.string().max(180).optional(),
   summary: z.string().max(1500).optional(),
   githubUrl: z.string().max(300).optional().or(z.literal('')),
@@ -88,6 +94,37 @@ const profileUpdateSchema = z.object({
   currentCtcLpa: z.number().min(0).max(500).optional().nullable(),
   expectedCtcLpa: z.number().min(0).max(500).optional().nullable(),
   noticePeriodDays: z.number().int().min(0).max(365).optional().nullable(),
+  eeoPreferences: z
+    .object({
+      gender: z.string().max(80).optional(),
+      hispanicLatino: z.string().max(80).optional(),
+      veteranStatus: z.string().max(120).optional(),
+      disabilityStatus: z.string().max(120).optional(),
+      raceEthnicity: z.string().max(120).optional(),
+    })
+    .optional(),
+  workDeclarations: z
+    .object({
+      hasEmploymentRestrictions: z.enum(['Yes', 'No', '']).optional(),
+      authorizedToWorkInIndia: z.enum(['Yes', 'No', '']).optional(),
+      requiresVisaSponsorship: z.enum(['Yes', 'No', '']).optional(),
+      governmentProcurementHistory: z.enum(['Yes', 'No', '']).optional(),
+    })
+    .optional(),
+  checkboxConsents: z
+    .object({
+      privacyPolicyConsent: z.boolean().optional(),
+      confidentialInfoConsent: z.boolean().optional(),
+      gdprDemographicConsent: z.boolean().optional(),
+    })
+    .optional(),
+  codingProfiles: z
+    .object({
+      codeforcesRating: z.string().max(40).optional(),
+      codechefRating: z.string().max(40).optional(),
+      leetcodeRating: z.string().max(40).optional(),
+    })
+    .optional(),
   technicalSkills: z.array(z.string().max(60)).optional(),
   softSkills: z.array(z.string().max(60)).optional(),
   certifications: z.array(z.string().max(160)).optional(),
@@ -167,6 +204,12 @@ router.put(
       currentCtcLpa: updates.currentCtcLpa === null ? undefined : (updates.currentCtcLpa ?? existing.currentCtcLpa),
       expectedCtcLpa: updates.expectedCtcLpa === null ? undefined : (updates.expectedCtcLpa ?? existing.expectedCtcLpa),
       noticePeriodDays: updates.noticePeriodDays === null ? undefined : (updates.noticePeriodDays ?? existing.noticePeriodDays),
+      checkboxConsents: updates.checkboxConsents
+        ? { ...existing.checkboxConsents, ...updates.checkboxConsents, updatedAt: new Date().toISOString() }
+        : existing.checkboxConsents,
+      codingProfiles: updates.codingProfiles
+        ? { ...existing.codingProfiles, ...updates.codingProfiles }
+        : existing.codingProfiles,
       education: updates.education
         ? {
             ...existing.education,
@@ -186,6 +229,8 @@ router.put(
       currentCtcLpa: updates.currentCtcLpa === null ? undefined : updates.currentCtcLpa,
       expectedCtcLpa: updates.expectedCtcLpa === null ? undefined : updates.expectedCtcLpa,
       noticePeriodDays: updates.noticePeriodDays === null ? undefined : updates.noticePeriodDays,
+      checkboxConsents: merged.checkboxConsents,
+      codingProfiles: merged.codingProfiles,
       education: merged.education,
       profileCompletion,
     });
@@ -280,7 +325,7 @@ router.put(
         enabled: z.boolean().optional(),
         mode: z.enum(['smart_auto_apply', 'review_only']).optional(),
         timezone: z.string().min(3).max(60).optional(),
-        discoveryIntervalMinutes: z.number().int().min(15).max(1440).optional(),
+        discoveryIntervalMinutes: z.number().int().min(30).max(1440).optional(),
         minMatchScore: z.number().int().min(30).max(100).optional(),
         dailyApplicationLimit: z.number().int().min(1).max(DEFAULT_DAILY_LIMIT).optional(),
         requireEligible: z.boolean().optional(),
@@ -319,14 +364,19 @@ router.put(
       },
       { upsert: true }
     );
+    let schedulerUpdate: { intervalMinutes: number; nextRunAt: string | null; mode: string } | null = null;
+    if (body.discoveryIntervalMinutes !== undefined) {
+      schedulerUpdate = await rescheduleDiscoveryInterval(body.discoveryIntervalMinutes);
+    }
     await recordAudit({
       userId,
       actorRole: req.user!.role,
       action: 'AUTOMATION_RULES_UPDATED',
       resource: 'automation_rules',
       resourceId: updated?._id,
+      metadata: { discoveryIntervalMinutes: updated?.discoveryIntervalMinutes },
     });
-    res.json({ rule: updated });
+    res.json({ rule: updated, scheduler: schedulerUpdate });
   })
 );
 
@@ -387,7 +437,7 @@ router.post(
       resource: 'automation_rules',
       resourceId: rule?._id,
     });
-    res.json({ rule, message: 'Smart Auto-Apply resumed (30-min discovery · ≥80% · 20/day IST).' });
+    res.json({ rule, message: 'Smart Auto-Apply resumed (every 2 hrs by default · ≥80% · 20/day IST).' });
   })
 );
 
@@ -400,18 +450,34 @@ router.post(
   })
 );
 
+router.post(
+  '/autopilot/run-cycle',
+  requireAuth,
+  asyncHandler(async (req: AuthRequest, res) => {
+    const cycle = await runDiscoveryAndAutoApplyCycle('manual');
+    const result = await runAutoPilotForUser(req.user!.id, { ignoreEnabledFlag: true });
+    res.json({
+      cycle,
+      ...result,
+      summary: `Live sync (+${cycle.jobsInserted} new, ${cycle.jobsUpdated} updated) · ${result.summary}`,
+    });
+  })
+);
+
 router.get(
   '/autopilot/status',
   requireAuth,
   asyncHandler(async (req: AuthRequest, res) => {
     const userId = req.user!.id;
-    const [rule, apps, activeJobs, prefs, profile, effectiveSmtp, scheduler] = await Promise.all([
+    const [rule, apps, activeJobs, prefs, profile, effectiveSmtp, effectiveGemini, approvedResumeCount, scheduler] = await Promise.all([
       db.findOne<AutomationRuleDoc>('automation_rules', { userId }),
       db.find<ApplicationDoc>('applications', { userId }),
       db.find<JobDoc>('jobs', { status: 'active', isDemo: false }),
       db.findOne<JobPreferenceDoc>('job_preferences', { userId }),
       db.findOne<CandidateProfileDoc>('candidate_profiles', { userId }),
       getEffectiveSmtp(userId),
+      getEffectiveGemini(userId),
+      db.count('resumes', { userId, isApproved: true }),
       getSchedulerStatus(),
     ]);
 
@@ -469,13 +535,34 @@ router.get(
     }
 
     const lastRejected = getLastRejectedForUser(userId);
+    const activeIntervalMinutes = scheduler.intervalMinutes || rule?.discoveryIntervalMinutes || DEFAULT_DISCOVERY_INTERVAL_MINUTES;
+    const blockingReasons: string[] = [];
+    if (!rule?.enabled) {
+      blockingReasons.push('Smart Auto-Apply is currently Paused — click Resume Automation to activate scheduled 2-hour cycles.');
+    }
+    if (!effectiveGemini?.apiKey) {
+      blockingReasons.push('Google Gemini API key is not connected — add your key below so AI writes custom application answers instead of basic templates.');
+    }
+    if (!effectiveSmtp) {
+      blockingReasons.push('Gmail / SMTP App Password is not connected — email-direct jobs cannot be sent automatically yet.');
+    }
+    if (directEmailReadyCount === 0) {
+      blockingReasons.push('None of the currently synced live India jobs list a direct-apply recruiting email (companies filter out accommodation/HR desks to avoid spam). All live jobs currently require web-portal submission via the JobPilot Chrome Extension.');
+    }
+    if (!process.env.GREENHOUSE_API_KEY) {
+      blockingReasons.push('Company portals (Stripe, Coinbase, Rubrik, Databricks, GitLab, Razorpay, Meesho) do not grant candidates private server API keys — open prepared jobs in Chrome with the JobPilot Extension (Permitted Auto-Submit enabled) to auto-fill, attach your PDF resume, and submit.');
+    }
+    if (approvedResumeCount === 0) {
+      blockingReasons.push('No candidate-approved PDF/DOCX resume found — upload and approve a resume in Resume Intelligence.');
+    }
 
     res.json({
       enabled: Boolean(rule?.enabled),
       mode: rule?.mode || 'smart_auto_apply',
       timezone: rule?.timezone || DEFAULT_TIMEZONE,
       dateIst,
-      discoveryIntervalMinutes: rule?.discoveryIntervalMinutes || DEFAULT_DISCOVERY_INTERVAL_MINUTES,
+      discoveryIntervalMinutes: activeIntervalMinutes,
+      configuredIntervalMinutes: rule?.discoveryIntervalMinutes || DEFAULT_DISCOVERY_INTERVAL_MINUTES,
       minMatchScore,
       dailyApplicationLimit,
       pausedAt: rule?.pausedAt || null,
@@ -500,6 +587,10 @@ router.get(
       lastGlobalAutoRunAt: getLastGlobalAutoRunAt(),
       greenhouseAutoSubmitConfigured: Boolean(process.env.GREENHOUSE_API_KEY),
       smtpEmailConfigured: Boolean(effectiveSmtp),
+      geminiConfigured: Boolean(effectiveGemini?.apiKey),
+      geminiModel: effectiveGemini?.model || null,
+      approvedResumeCount,
+      blockingReasons,
       totalAutoPrepared: apps.filter((a) => a.status === 'pending_review').length,
       totalConfirmedApplied: apps.filter((a) => SUCCESSFUL_STATUSES.has(a.status)).length,
       totalFailedSubmissions: apps.filter((a) => a.status === 'failed').length,

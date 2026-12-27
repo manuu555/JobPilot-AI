@@ -21,6 +21,56 @@ export function getQueueMode() {
   return queueMode;
 }
 
+/**
+ * Dynamically updates the live discovery + Smart Auto-Apply timer (e.g., every 120 min / 2 hours)
+ * so changes made in Auto-Apply settings immediately match the displayed status & next run.
+ */
+export async function rescheduleDiscoveryInterval(newMinutes: number) {
+  const safeMinutes = Math.max(30, Math.min(1440, Math.round(Number(newMinutes) || DEFAULT_DISCOVERY_INTERVAL_MINUTES)));
+  intervalMinutes = safeMinutes;
+  const intervalMs = intervalMinutes * 60 * 1000;
+  nextRunAt = new Date(Date.now() + intervalMs).toISOString();
+
+  if (env.isTest) {
+    return { intervalMinutes, nextRunAt, mode: queueMode };
+  }
+
+  if (ingestionQueue) {
+    try {
+      const repeatable = await ingestionQueue.getRepeatableJobs();
+      for (const r of repeatable) {
+        if (r.name === 'ingest-and-auto-apply') {
+          await ingestionQueue.removeRepeatableByKey(r.key);
+        }
+      }
+      await ingestionQueue.add(
+        'ingest-and-auto-apply',
+        {},
+        {
+          jobId: 'jobpilot-scheduled-cycle',
+          repeat: { every: intervalMs },
+          removeOnComplete: 20,
+          removeOnFail: 20,
+        }
+      );
+      logger.info('Rescheduled BullMQ discovery & Auto-Apply cycle', { intervalMinutes, nextRunAt });
+      return { intervalMinutes, nextRunAt, mode: queueMode };
+    } catch (err) {
+      logger.warn('Failed to reschedule BullMQ job; updating local nextRunAt only', { err: String(err) });
+    }
+  }
+
+  if (localTimer) clearInterval(localTimer);
+  localTimer = setInterval(() => {
+    runDiscoveryAndAutoApplyCycle('interval').catch((err) => {
+      logger.error('Scheduled in-process discovery/auto-apply error', { err: String(err) });
+    });
+  }, intervalMs);
+  localTimer.unref();
+  logger.info('Rescheduled in-process discovery & Auto-Apply cycle', { intervalMinutes, nextRunAt });
+  return { intervalMinutes, nextRunAt, mode: queueMode };
+}
+
 export async function getSchedulerStatus() {
   const recentRuns = await db.find<SchedulerRunDoc>(
     'scheduler_runs',
@@ -161,7 +211,7 @@ export async function startIngestionQueue() {
         'ingest-and-auto-apply',
         {},
         {
-          jobId: 'jobpilot-30min-cycle',
+          jobId: 'jobpilot-scheduled-cycle',
           repeat: { every: intervalMs },
           removeOnComplete: 20,
           removeOnFail: 20,
@@ -169,7 +219,7 @@ export async function startIngestionQueue() {
       );
 
       queueMode = 'bullmq-redis';
-      logger.info('Unified 30-min discovery & Smart Auto-Apply queue running via BullMQ + Redis', {
+      logger.info('Unified discovery & Smart Auto-Apply queue running via BullMQ + Redis', {
         intervalMinutes,
       });
       return;

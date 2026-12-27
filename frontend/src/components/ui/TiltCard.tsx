@@ -37,8 +37,8 @@ export function TiltCard({
         el.style.transition = 'transform 80ms linear';
         el.style.transform = `perspective(1200px) rotateX(${rotX.toFixed(2)}deg) rotateY(${rotY.toFixed(2)}deg) translate3d(0, -2px, 0)`;
         if (glare && glareRef.current) {
-          glareRef.current.style.opacity = '0.55';
-          glareRef.current.style.background = `radial-gradient(320px circle at ${(px * 100).toFixed(1)}% ${(py * 100).toFixed(1)}%, rgba(52,211,153,0.16), transparent 55%)`;
+          glareRef.current.style.opacity = '0.58';
+          glareRef.current.style.background = `radial-gradient(340px circle at ${(px * 100).toFixed(1)}% ${(py * 100).toFixed(1)}%, rgba(152, 169, 196, 0.24), rgba(220, 227, 239, 0.08) 38%, transparent 62%)`;
         }
         rafRef.current = null;
       });

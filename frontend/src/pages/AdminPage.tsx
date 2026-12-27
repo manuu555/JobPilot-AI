@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import {
-  ShieldCheck,
   RefreshCw,
   Plus,
   Activity,
@@ -17,6 +16,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input, Label, Select } from '@/components/ui/input';
 import { CompanyLogo } from '@/components/CompanyLogo';
+import { AdminIcon } from '@/components/NavIcons';
 import { inferDomainForName } from '@/lib/logos';
 import { formatLabel, formatRelativeDate } from '@/lib/utils';
 
@@ -125,13 +125,14 @@ export default function AdminPage() {
   return (
     <div className="space-y-6">
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
-            <ShieldCheck className="h-6 w-6 text-primary" /> Admin Console
-          </h1>
-          <p className="text-sm text-muted-foreground">
-            Monitor system health, configure authorized public job board connectors, and inspect ingestion logs.
-          </p>
+        <div className="flex items-center gap-3.5">
+          <AdminIcon className="h-11 w-11" />
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight">Admin Console</h1>
+            <p className="text-sm text-muted-foreground">
+              Monitor system health, configure authorized public job board connectors, and inspect ingestion logs.
+            </p>
+          </div>
         </div>
         {(m?.demoJobs ?? 0) > 0 && (
           <Button variant="destructive" size="sm" onClick={purgeDemoJobs}>

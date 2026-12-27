@@ -61,6 +61,7 @@ export interface CandidateProfileDoc {
   city: string;
   state: string;
   country: string;
+  homeAddress?: string;
   headline?: string;
   summary?: string;
   githubUrl?: string;
@@ -70,6 +71,34 @@ export interface CandidateProfileDoc {
   currentCtcLpa?: number;
   expectedCtcLpa?: number;
   noticePeriodDays?: number;
+  /** Optional explicit candidate-configured voluntary EEO self-identification (never inferred/guessed). */
+  eeoPreferences?: {
+    gender?: string;
+    hispanicLatino?: string;
+    veteranStatus?: string;
+    disabilityStatus?: string;
+    raceEthnicity?: string;
+  };
+  /** Optional explicit candidate-declared answers for recurring legal/work-auth dropdowns (default empty; never guessed). */
+  workDeclarations?: {
+    hasEmploymentRestrictions?: 'Yes' | 'No' | '';
+    authorizedToWorkInIndia?: 'Yes' | 'No' | '';
+    requiresVisaSponsorship?: 'Yes' | 'No' | '';
+    governmentProcurementHistory?: 'Yes' | 'No' | '';
+  };
+  /** Optional explicit, granular opt-in for recurring acknowledgement checkboxes (default false; never silently checked). */
+  checkboxConsents?: {
+    privacyPolicyConsent?: boolean;
+    confidentialInfoConsent?: boolean;
+    gdprDemographicConsent?: boolean;
+    updatedAt?: string;
+  };
+  /** Optional explicit verified competitive programming ratings (never fabricated if blank). */
+  codingProfiles?: {
+    codeforcesRating?: string;
+    codechefRating?: string;
+    leetcodeRating?: string;
+  };
   technicalSkills: string[];
   softSkills: string[];
   certifications: string[];
@@ -98,7 +127,7 @@ export interface ParsedResumeData {
   summary?: string;
   qualityScore: number;
   recommendations: string[];
-  parserMode: 'fastapi-llm' | 'deterministic-local';
+  parserMode: 'google-gemini-live' | 'fastapi-llm' | 'deterministic-local';
   warnings: string[];
 }
 

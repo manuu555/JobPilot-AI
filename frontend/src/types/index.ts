@@ -47,6 +47,7 @@ export interface CandidateProfile {
   city: string;
   state: string;
   country: string;
+  homeAddress?: string;
   headline?: string;
   summary?: string;
   githubUrl?: string;
@@ -56,6 +57,30 @@ export interface CandidateProfile {
   currentCtcLpa?: number;
   expectedCtcLpa?: number;
   noticePeriodDays?: number;
+  eeoPreferences?: {
+    gender?: string;
+    hispanicLatino?: string;
+    veteranStatus?: string;
+    disabilityStatus?: string;
+    raceEthnicity?: string;
+  };
+  workDeclarations?: {
+    hasEmploymentRestrictions?: 'Yes' | 'No' | '';
+    authorizedToWorkInIndia?: 'Yes' | 'No' | '';
+    requiresVisaSponsorship?: 'Yes' | 'No' | '';
+    governmentProcurementHistory?: 'Yes' | 'No' | '';
+  };
+  checkboxConsents?: {
+    privacyPolicyConsent?: boolean;
+    confidentialInfoConsent?: boolean;
+    gdprDemographicConsent?: boolean;
+    updatedAt?: string;
+  };
+  codingProfiles?: {
+    codeforcesRating?: string;
+    codechefRating?: string;
+    leetcodeRating?: string;
+  };
   technicalSkills: string[];
   softSkills: string[];
   certifications: string[];

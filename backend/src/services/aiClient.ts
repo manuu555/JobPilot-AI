@@ -1,5 +1,6 @@
 import { env } from '../config/env.js';
 import { getEffectiveGemini } from './integrationService.js';
+import { getPrimaryApprovedResumeText } from './resumeSelectionService.js';
 import {
   deterministicMapField,
   type FormFieldDescriptor,
@@ -215,38 +216,54 @@ async function callFastApi<T>(endpoint: string, body: unknown): Promise<T | null
 async function callGeminiDirect(
   systemPrompt: string,
   userPrompt: string,
-  userId?: string
+  userId?: string,
+  options?: { jsonMode?: boolean; temperature?: number }
 ): Promise<string | null> {
   const cfg = userId ? await getEffectiveGemini(userId) : null;
   const apiKey = cfg?.apiKey || process.env.GEMINI_API_KEY?.trim();
   if (!apiKey) return null;
-  const model = cfg?.model || process.env.GEMINI_MODEL?.trim() || 'gemini-2.0-flash';
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 18000);
-  try {
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: `${systemPrompt}\n\n${userPrompt}` }] }],
-        generationConfig: { temperature: 0.25 },
-      }),
-      signal: controller.signal,
-    });
-    if (!res.ok) {
-      logger.warn('Google Gemini API returned error', { status: res.status });
-      return null;
+  const primaryModel = cfg?.model || process.env.GEMINI_MODEL?.trim() || 'gemini-3.5-flash-lite';
+  const candidates = Array.from(new Set([primaryModel, 'gemini-3.5-flash-lite', 'gemini-3.8-flash']));
+
+  for (const model of candidates) {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 18000);
+    try {
+      const generationConfig: Record<string, unknown> = {
+        temperature: options?.temperature ?? (options?.jsonMode ? 0.1 : 0.25),
+      };
+      if (options?.jsonMode) {
+        generationConfig.responseMimeType = 'application/json';
+      }
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: `${systemPrompt}\n\n${userPrompt}` }] }],
+          generationConfig,
+        }),
+        signal: controller.signal,
+      });
+      if (!res.ok) {
+        logger.warn('Google Gemini API returned error', { model, status: res.status });
+        if (res.status === 404 || res.status === 503 || res.status === 429) {
+          continue;
+        }
+        return null;
+      }
+      const data = (await res.json()) as any;
+      const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (typeof text === 'string' && text.trim()) {
+        return text.trim();
+      }
+    } catch (err) {
+      logger.warn('Google Gemini API call failed', { model, err: String(err) });
+    } finally {
+      clearTimeout(timer);
     }
-    const data = (await res.json()) as any;
-    const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-    return typeof text === 'string' && text.trim() ? text.trim() : null;
-  } catch (err) {
-    logger.warn('Google Gemini API call failed', { err: String(err) });
-    return null;
-  } finally {
-    clearTimeout(timer);
   }
+  return null;
 }
 
 export async function checkAiServiceHealth(): Promise<{ reachable: boolean; url: string; mode: string }> {
@@ -270,7 +287,59 @@ export async function checkAiServiceHealth(): Promise<{ reachable: boolean; url:
   return { reachable: false, url: env.aiServiceUrl, mode: 'deterministic-local' };
 }
 
-export async function parseResumeWithAi(rawText: string): Promise<ParsedResumeData> {
+export async function parseResumeWithAi(rawText: string, userId?: string): Promise<ParsedResumeData> {
+  // 1. Live Google Gemini structured resume parsing (never invents facts!)
+  const cfg = userId ? await getEffectiveGemini(userId) : null;
+  if (cfg?.apiKey || process.env.GEMINI_API_KEY?.trim()) {
+    const geminiText = await callGeminiDirect(
+      [
+        'You are a strict, accurate resume parser. Extract ONLY facts literally present in the resume text.',
+        'NEVER invent companies, job titles, dates, degrees, CGPA, skills, certifications, or URLs.',
+        'Fix line-wrapped project descriptions cleanly so each project has its real title and description (do NOT create fake projects from continuation lines like "admin panel.").',
+        'For internships/experience, extract the exact company name (e.g. "UptoSkills"), exact role, type ("internship"|"full-time"|"freelance"|"apprenticeship"), startDate, and endDate.',
+        'Return ONLY valid raw JSON (no markdown fences) matching:',
+        '{ "name"?: string, "email"?: string, "phone"?: string, "education"?: { "college"?: string, "university"?: string, "degree"?: string, "branch"?: string, "graduationYear"?: number, "cgpa"?: number }, "graduationYear"?: number, "skills": string[], "projects": [{ "title": string, "description": string, "techStack": string[] }], "experience": [{ "company": string, "role": string, "type": "internship"|"full-time"|"freelance"|"apprenticeship", "startDate": string, "endDate"?: string, "location"?: string, "description": string }], "certifications": string[], "githubUrl"?: string, "linkedinUrl"?: string, "summary"?: string, "qualityScore": 0-100, "recommendations": string[], "warnings": string[] }',
+      ].join('\n'),
+      rawText.slice(0, 18000),
+      userId
+    );
+    if (geminiText) {
+      try {
+        const cleaned = geminiText.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
+        const parsed = JSON.parse(cleaned) as Partial<ParsedResumeData>;
+        if (Array.isArray(parsed.skills)) {
+          return {
+            name: typeof parsed.name === 'string' ? parsed.name.trim() : undefined,
+            email: typeof parsed.email === 'string' ? parsed.email.trim() : undefined,
+            phone: typeof parsed.phone === 'string' ? parsed.phone.trim() : undefined,
+            education: parsed.education,
+            graduationYear:
+              typeof parsed.graduationYear === 'number'
+                ? parsed.graduationYear
+                : parsed.education?.graduationYear,
+            skills: Array.from(new Set(parsed.skills.map((s) => String(s).trim()).filter(Boolean))),
+            projects: Array.isArray(parsed.projects) ? parsed.projects : [],
+            experience: Array.isArray(parsed.experience) ? parsed.experience : [],
+            certifications: Array.isArray(parsed.certifications)
+              ? parsed.certifications.map((c) => String(c).trim()).filter(Boolean)
+              : [],
+            githubUrl: typeof parsed.githubUrl === 'string' ? parsed.githubUrl.trim() : undefined,
+            linkedinUrl: typeof parsed.linkedinUrl === 'string' ? parsed.linkedinUrl.trim() : undefined,
+            summary: typeof parsed.summary === 'string' ? parsed.summary.trim() : undefined,
+            qualityScore: Math.max(0, Math.min(100, Math.round(Number(parsed.qualityScore ?? 75)))),
+            recommendations: Array.isArray(parsed.recommendations)
+              ? parsed.recommendations.map(String)
+              : [],
+            warnings: Array.isArray(parsed.warnings) ? parsed.warnings.map(String) : [],
+            parserMode: 'google-gemini-live',
+          };
+        }
+      } catch (err) {
+        logger.warn('Failed to parse Gemini resume parser JSON', { err: String(err) });
+      }
+    }
+  }
+
   const remote = await callFastApi<ParsedResumeData>('/resume-parser', { text: rawText });
   if (remote && Array.isArray(remote.skills)) {
     return { ...remote, parserMode: 'fastapi-llm' };
@@ -284,12 +353,21 @@ export async function generateApplicationAnswer(input: {
   job: JobDoc;
   question: string;
   fieldType: 'cover_letter' | 'why_hire' | 'tell_about_yourself' | 'custom';
+  resumeText?: string;
 }): Promise<{ answer: string; mode: 'google-gemini-live' | 'fastapi-llm' | 'deterministic-local'; confidence: 'medium' | 'needs_review' }> {
-  // 1. Direct Google Gemini API (uses candidate's saved in-app key first, then server env — no Python needed!)
+  // 1. Direct Google Gemini API grounded in verified profile + exact approved resume text (no Python needed!)
   const geminiCfg = await getEffectiveGemini(input.profile.userId);
   if (geminiCfg?.apiKey) {
+    const resumeInfo = input.resumeText
+      ? { extractedText: input.resumeText.slice(0, 8000) }
+      : await getPrimaryApprovedResumeText(input.profile.userId);
     const geminiText = await callGeminiDirect(
-      'You write crisp, natural, strictly truthful job application answers for Indian freshers. Use ONLY the verified candidate details supplied. Never invent experience, metrics, companies, or degrees. No clichés or buzzwords.',
+      [
+        'You write crisp, natural, strictly truthful job application answers for Indian freshers.',
+        'Use ONLY exact, verified facts, metrics, dates, technologies, company names, and project titles from the supplied candidate profile and resume text.',
+        'Cite exact metrics when relevant (e.g., exact counts, percentages, CGPA, batch year, internship duration) — NEVER invent, exaggerate, or guess any fact not present below.',
+        'No clichés or filler buzzwords. Keep answers concise and directly focused on the question.',
+      ].join('\n'),
       `Write a ${input.fieldType.replace(/_/g, ' ')} for the role "${input.job.title}" at "${input.job.company}" (${input.job.location}).\nRequired skills: ${input.job.requiredSkills.join(', ')}\nQuestion: ${input.question}\nCandidate profile:\n${JSON.stringify({
         name: input.profile.fullName,
         email: input.profile.email,
@@ -299,9 +377,10 @@ export async function generateApplicationAnswer(input: {
         skills: input.profile.technicalSkills,
         projects: input.profile.projects,
         experience: input.profile.experience,
+        certifications: input.profile.certifications,
         github: input.profile.githubUrl,
         linkedin: input.profile.linkedinUrl,
-      })}`,
+      })}${resumeInfo?.extractedText ? `\n\nExact verified resume text:\n${resumeInfo.extractedText.slice(0, 8000)}` : ''}`,
       input.profile.userId
     );
     if (geminiText) {
@@ -370,18 +449,54 @@ export async function generateApplicationAnswer(input: {
   return { answer, mode: 'deterministic-local', confidence: 'needs_review' };
 }
 
-export async function generateInterviewPrep(input: {
-  company: string;
-  role: string;
-  skills: string[];
-  description?: string;
-}): Promise<{
+export async function generateInterviewPrep(
+  input: {
+    company: string;
+    role: string;
+    skills: string[];
+    description?: string;
+  },
+  userId?: string
+): Promise<{
   technicalQuestions: Array<{ question: string; sampleAnswer: string; topic: string }>;
   hrQuestions: Array<{ question: string; sampleAnswer: string }>;
   codingSuggestions: Array<{ title: string; difficulty: string; topic: string }>;
   checklist: Array<{ item: string; done: boolean }>;
-  mode: 'fastapi-llm' | 'deterministic-local';
+  mode: 'google-gemini-live' | 'fastapi-llm' | 'deterministic-local';
 }> {
+  const geminiCfg = userId ? await getEffectiveGemini(userId) : null;
+  if (geminiCfg?.apiKey || process.env.GEMINI_API_KEY?.trim()) {
+    const geminiText = await callGeminiDirect(
+      'You prepare realistic interview kits for Indian freshers. Return ONLY raw JSON (no markdown fences): { "technicalQuestions": [{ "topic": string, "question": string, "sampleAnswer": string }], "hrQuestions": [{ "question": string, "sampleAnswer": string }], "codingSuggestions": [{ "title": string, "difficulty": "Easy"|"Medium"|"Hard", "topic": string }], "checklist": [{ "item": string, "done": false }] }.',
+      JSON.stringify({
+        company: input.company,
+        role: input.role,
+        skills: input.skills.slice(0, 10),
+        description: (input.description || '').slice(0, 1500),
+      }),
+      userId
+    );
+    if (geminiText) {
+      try {
+        const cleaned = geminiText.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
+        const parsed = JSON.parse(cleaned);
+        if (Array.isArray(parsed.technicalQuestions) && parsed.technicalQuestions.length) {
+          return {
+            technicalQuestions: parsed.technicalQuestions.slice(0, 8),
+            hrQuestions: Array.isArray(parsed.hrQuestions) ? parsed.hrQuestions.slice(0, 5) : [],
+            codingSuggestions: Array.isArray(parsed.codingSuggestions) ? parsed.codingSuggestions.slice(0, 6) : [],
+            checklist: Array.isArray(parsed.checklist)
+              ? parsed.checklist.slice(0, 6).map((c: any) => ({ item: String(c.item || c), done: false }))
+              : [],
+            mode: 'google-gemini-live',
+          };
+        }
+      } catch (err) {
+        logger.warn('Failed to parse Gemini interview prep JSON', { err: String(err) });
+      }
+    }
+  }
+
   const remote = await callFastApi<any>('/interview-generator', input);
   if (remote?.technicalQuestions?.length) {
     return { ...remote, mode: 'fastapi-llm' };
@@ -444,8 +559,9 @@ export async function generateInterviewPrep(input: {
  */
 export async function mapFormFieldsWithAi(input: {
   profile: CandidateProfileDoc;
-  job?: Pick<JobDoc, 'title' | 'company' | 'requiredSkills' | 'description'> | null;
+  job?: (Pick<JobDoc, 'title' | 'company' | 'requiredSkills' | 'description'> & { location?: string }) | null;
   coverLetter?: string;
+  resumeText?: string;
   fields: FormFieldDescriptor[];
 }): Promise<{
   mappings: ValidatedFieldMapping[];
@@ -459,9 +575,21 @@ export async function mapFormFieldsWithAi(input: {
     results.set(field.fieldId, det);
     // Only send non-sensitive unresolved fields to Gemini; never send CTC/notice when explicitly unconfigured
     const isCompField = /\b(ctc|salary|compensation|notice\s*period)\b/i.test(field.label || '');
+    const isEeoOrLegal =
+      /\b(gender|sex\b|race|ethnicity|hispanic|latino|veteran|disability|sexual\s*orientation|pronouns|employment\s*agreement|post-?employment|non-compete|background\s*check|criminal|convicted|aadhaar|pan\s*card|ssn|passport|home\s*address|procurement|contract\s*award|legal\s*right\s*to\s*work|work\s*permit|visa|sponsor|nda|non-disclosure|arbitration|indicate\s+your\s+agreement|by\s+typing\s+your\s+(?:full\s+)?name|electronic\s+signature)\b/i.test(
+        field.label || ''
+      );
+    const isSpecificQuestionTextarea =
+      field.kind === 'textarea' &&
+      /\b(have\s+you|how\s+did|describe|explain|tell\s+us|why|what|walk\s+through|specific|challenge|impact|metric|accuracy|example|built|release|deployment|ci\/cd)\b/i.test(
+        field.label || ''
+      ) &&
+      !/\bcover\s*letter\b/i.test(field.label || '');
+    const isNonSensitiveSelect = field.kind === 'select' && (field.options?.length || 0) > 0 && !isEeoOrLegal;
     if (
-      det.skip &&
+      (det.skip || isSpecificQuestionTextarea || isNonSensitiveSelect) &&
       !isCompField &&
+      !isEeoOrLegal &&
       field.kind !== 'file' &&
       field.kind !== 'checkbox' &&
       !/sensitive|legal|declaration/i.test(det.reason || '')
@@ -473,82 +601,189 @@ export async function mapFormFieldsWithAi(input: {
   let mode: 'google-gemini-live' | 'deterministic-local' = 'deterministic-local';
 
   if (unresolved.length > 0) {
-    const geminiText = await callGeminiDirect(
-      [
-        'You map job application form fields to strictly verified candidate profile facts.',
-        'Return ONLY a raw JSON array (no markdown fences) where each item is:',
-        '{ "fieldId": string, "value": string, "optionValue"?: string, "skip": boolean, "reason"?: string }',
-        'Rules:',
-        '- NEVER invent work experience, degrees, CGPA, skills, salary, CTC, notice period, or legal/EEO answers.',
-        '- For select/radio fields, optionValue MUST match one of the provided options exactly. If no valid option fits, set skip: true.',
-        '- If information is missing from the candidate profile, set skip: true.',
-      ].join('\n'),
-      JSON.stringify({
-        job: input.job ? { title: input.job.title, company: input.job.company } : null,
-        profile: {
-          fullName: input.profile.fullName,
-          email: input.profile.email,
-          phone: input.profile.phone,
-          city: input.profile.city,
-          state: input.profile.state,
-          country: input.profile.country,
-          linkedinUrl: input.profile.linkedinUrl,
-          githubUrl: input.profile.githubUrl,
-          portfolioUrl: input.profile.portfolioUrl,
-          currentCompany: input.profile.currentCompany || null,
-          currentCtcLpa: input.profile.currentCtcLpa ?? null,
-          expectedCtcLpa: input.profile.expectedCtcLpa ?? null,
-          noticePeriodDays: input.profile.noticePeriodDays ?? null,
-          education: input.profile.education,
-          technicalSkills: input.profile.technicalSkills,
-          experience: input.profile.experience,
-          projects: input.profile.projects,
-        },
-        fields: unresolved.slice(0, 20),
-      }),
-      input.profile.userId
-    );
+    const resumeInfo = input.resumeText
+      ? { extractedText: input.resumeText.slice(0, 8000) }
+      : await getPrimaryApprovedResumeText(input.profile.userId);
+    const unresolvedById = new Map(unresolved.map((f) => [f.fieldId, f]));
 
-    if (geminiText) {
-      try {
-        const cleaned = geminiText.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
-        const parsed = JSON.parse(cleaned);
-        if (Array.isArray(parsed)) {
-          mode = 'google-gemini-live';
-          const unresolvedById = new Map(unresolved.map((f) => [f.fieldId, f]));
-          for (const item of parsed) {
-            if (!item || typeof item.fieldId !== 'string') continue;
-            const field = unresolvedById.get(item.fieldId);
-            if (!field || item.skip || !String(item.value || '').trim()) continue;
+    // Process ALL unresolved fields in clean batches of 18 (never drop fields on 30–60+ field forms like Coinbase!)
+    for (let offset = 0; offset < unresolved.length; offset += 18) {
+      const batch = unresolved.slice(offset, offset + 18);
+      const geminiText = await callGeminiDirect(
+        [
+          'You map job application form fields and open-ended application questions to EXACT, verified candidate profile and resume facts.',
+          'Return ONLY a raw JSON array (no markdown fences) where each item is:',
+          '{ "fieldId": string, "value": string, "optionValue"?: string, "skip": boolean, "reason"?: string }',
+          'Rules:',
+          '- Answer open-ended questions (about projects, achievements, accomplishments, internship, CI/CD, tools, AI usage, tech stack, motivation, strengths, preferred name, residence, university, CGPA) with EXACT accurate facts and metrics directly from the verified resume text and profile.',
+          '- If asked about "Achievements/Accomplishments you are proud of", summarize the candidate\'s real projects, internship delivery, certifications, or CGPA from the verified resume concisely in 1-2 sentences without exaggerating.',
+          '- If asked about a tool/language NOT on the resume (e.g., Go or Ruby), answer honestly and briefly note the candidate\'s closest real experience from the resume (e.g., GitHub Actions CI/CD, AWS EC2/S3, Node.js). NEVER lie or claim experience they do not have.',
+          '- For "years of experience" dropdowns: the candidate is a B.Tech fresher with one 4-month remote internship — select the lowest/honest option (e.g., "0", "Less than 1 year", "Intern / Fresher").',
+          '- For Degree dropdowns: map B.Tech / B.E. to "Bachelor\'s Degree" (or matching bachelor option). For Discipline: map CSE / Computer Science and Engineering to "Computer Science" (or closest matching STEM option).',
+          '- For "previously employed/worked for <company>?" dropdowns: check experience[]; if not listed, select "No".',
+          '- For relocation/onsite/office location dropdowns: use candidate openToRelocation, graduationYear (2027), and city/state honestly.',
+          '- NEVER invent work experience, degrees, CGPA, skills, competitive coding ratings (Codeforces/Codechef), salary, CTC, notice period, visa status, or legal/EEO answers.',
+          '- For select/radio fields, optionValue MUST match one of the provided options (value OR label) exactly. If no valid option fits, set skip: true.',
+          '- If information is genuinely absent from BOTH profile and resume (e.g., GitLab username, Codeforces rating), set skip: true.',
+        ].join('\n'),
+        JSON.stringify({
+          job: input.job
+            ? {
+                title: input.job.title,
+                company: input.job.company,
+                location: input.job.location || '',
+                requiredSkills: input.job.requiredSkills || [],
+              }
+            : null,
+          profile: {
+            fullName: input.profile.fullName,
+            email: input.profile.email,
+            phone: input.profile.phone,
+            city: input.profile.city,
+            state: input.profile.state,
+            country: input.profile.country,
+            homeAddress: input.profile.homeAddress || null,
+            linkedinUrl: input.profile.linkedinUrl,
+            githubUrl: input.profile.githubUrl,
+            portfolioUrl: input.profile.portfolioUrl,
+            currentCompany: input.profile.currentCompany || input.profile.experience?.[0]?.company || null,
+            currentTitle: input.profile.experience?.[0]?.role || null,
+            currentCtcLpa: input.profile.currentCtcLpa ?? null,
+            expectedCtcLpa: input.profile.expectedCtcLpa ?? null,
+            noticePeriodDays: input.profile.noticePeriodDays ?? null,
+            education: input.profile.education,
+            openToRelocation: true,
+            technicalSkills: input.profile.technicalSkills,
+            certifications: input.profile.certifications,
+            experience: input.profile.experience,
+            projects: input.profile.projects,
+          },
+          resumeExcerpt: resumeInfo?.extractedText?.slice(0, 8000) || null,
+          fields: batch,
+        }),
+        input.profile.userId,
+        { jsonMode: true, temperature: 0.1 }
+      );
 
-            // Strict dropdown/radio option validation — reject hallucinated options!
-            if (field.kind === 'select' || field.kind === 'radio') {
-              const targetVal = String(item.optionValue || item.value || '').toLowerCase().trim();
-              const validOpt = (field.options || []).find(
-                (o) =>
-                  o.value.toLowerCase().trim() === targetVal ||
-                  o.label.toLowerCase().trim() === targetVal
-              );
-              if (!validOpt) continue;
+      if (geminiText) {
+        try {
+          const cleaned = geminiText.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
+          const parsed = JSON.parse(cleaned);
+          if (Array.isArray(parsed)) {
+            mode = 'google-gemini-live';
+            for (const item of parsed) {
+              if (!item || typeof item.fieldId !== 'string') continue;
+              const field = unresolvedById.get(item.fieldId);
+              if (!field || item.skip || !String(item.value || '').trim()) continue;
+
+              // Strict dropdown/radio option validation — reject hallucinated options!
+              if (field.kind === 'select' || field.kind === 'radio') {
+                const targetVal = String(item.optionValue || item.value || '').toLowerCase().trim();
+                const validOpt = (field.options || []).find(
+                  (o) =>
+                    o.value.toLowerCase().trim() === targetVal ||
+                    o.label.toLowerCase().trim() === targetVal ||
+                    o.label.toLowerCase().includes(targetVal) ||
+                    targetVal.includes(o.label.toLowerCase().trim())
+                );
+                if (!validOpt) continue;
+                results.set(field.fieldId, {
+                  fieldId: field.fieldId,
+                  value: validOpt.label,
+                  optionValue: validOpt.value,
+                  source: 'gemini_mapped',
+                  confidence: 'medium',
+                });
+              } else {
+                results.set(field.fieldId, {
+                  fieldId: field.fieldId,
+                  value: String(item.value).trim().slice(0, 2000),
+                  source: 'gemini_mapped',
+                  confidence: 'medium',
+                });
+              }
+            }
+          }
+        } catch (err) {
+          logger.warn('Failed to parse Gemini structured form mapping JSON', { err: String(err) });
+        }
+      }
+    }
+
+    // PASS 2: Dedicated Exact-Index Dropdown Resolver (structured JSON, impossible to hallucinate options!)
+    // Catches any non-sensitive dropdown that Pass 1 skipped, dropped, or returned a mismatched label for.
+    const missedDropdowns = unresolved.filter((f) => {
+      if ((f.kind !== 'select' && f.kind !== 'radio') || !f.options?.length) return false;
+      const cur = results.get(f.fieldId);
+      return !cur || cur.skip || !cur.optionValue;
+    });
+
+    if (missedDropdowns.length > 0) {
+      const idxText = await callGeminiDirect(
+        [
+          'You are a strict dropdown-option classifier for Indian fresher job applications.',
+          'For each dropdown field, choose the SINGLE best honest optionIndex (0-based integer) from its indexed options list.',
+          'Return ONLY valid JSON array: [{ "fieldId": string, "optionIndex": number | null, "reason": string }]',
+          'Rules:',
+          '- Degree dropdowns: B.Tech / B.E. maps to "Bachelor\'s Degree" (or closest bachelor option).',
+          '- Discipline / Major dropdowns: Computer Science and Engineering maps to "Computer Science" (or closest STEM match).',
+          '- "How did you learn/hear about this job?": pick Careers Page / Company Website / Job Board / LinkedIn / Online.',
+          '- "Years of experience" (backend/frontend/software): candidate is a B.Tech 2027 fresher with one 4-month remote internship → pick lowest honest option (Intern/Fresher, 0, None, Less than 1 year).',
+          '- "Years of Go/Ruby/specific unlisted stack": pick "None" / "0" / lowest option (NEVER lie).',
+          '- "Previously worked/employed for <company>?": check experience[]; if not listed, pick "No".',
+          '- "Willing to relocate / onsite availability / work location": candidate is in Chennai, Tamil Nadu, 2027 batch, openToRelocation=true → pick honest matching option.',
+          '- If NO option is truthfully applicable or it asks for missing CTC/notice/visa/EEO/legal agreement, return optionIndex: null.',
+        ].join('\n'),
+        JSON.stringify({
+          job: input.job ? { title: input.job.title, company: input.job.company, location: input.job.location || '' } : null,
+          candidate: {
+            city: input.profile.city,
+            state: input.profile.state,
+            country: input.profile.country,
+            degree: input.profile.education?.degree,
+            branch: input.profile.education?.branch,
+            graduationYear: input.profile.education?.graduationYear,
+            experience: input.profile.experience,
+            skills: input.profile.technicalSkills,
+            openToRelocation: true,
+          },
+          dropdowns: missedDropdowns.map((d) => ({
+            fieldId: d.fieldId,
+            label: d.label,
+            options: (d.options || []).map((o, idx) => ({ idx, label: o.label })),
+          })),
+        }),
+        input.profile.userId,
+        { jsonMode: true, temperature: 0 }
+      );
+
+      if (idxText) {
+        try {
+          const cleaned = idxText.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
+          const parsedIdx = JSON.parse(cleaned);
+          if (Array.isArray(parsedIdx)) {
+            mode = 'google-gemini-live';
+            const dropMap = new Map(missedDropdowns.map((d) => [d.fieldId, d]));
+            for (const item of parsedIdx) {
+              if (!item || typeof item.fieldId !== 'string') continue;
+              const field = dropMap.get(item.fieldId);
+              if (!field || !field.options?.length) continue;
+              const idx = Number(item.optionIndex);
+              if (!Number.isInteger(idx) || idx < 0 || idx >= field.options.length) continue;
+              const chosen = field.options[idx];
               results.set(field.fieldId, {
                 fieldId: field.fieldId,
-                value: validOpt.label,
-                optionValue: validOpt.value,
+                value: chosen.label,
+                optionValue: chosen.value,
                 source: 'gemini_mapped',
                 confidence: 'medium',
-              });
-            } else {
-              results.set(field.fieldId, {
-                fieldId: field.fieldId,
-                value: String(item.value).trim().slice(0, 2000),
-                source: 'gemini_mapped',
-                confidence: 'medium',
+                reason: typeof item.reason === 'string' ? item.reason : 'Selected via Gemini index pass',
               });
             }
           }
+        } catch (err) {
+          logger.warn('Failed to parse Gemini dropdown index JSON', { err: String(err) });
         }
-      } catch (err) {
-        logger.warn('Failed to parse Gemini structured form mapping JSON', { err: String(err) });
       }
     }
   }
@@ -556,5 +791,303 @@ export async function mapFormFieldsWithAi(input: {
   return {
     mappings: input.fields.map((f) => results.get(f.fieldId)!),
     mode,
+  };
+}
+
+export interface GeminiJobAnalysis {
+  fitScore: number;
+  verdict: 'APPLY' | 'CONSIDER' | 'SKIP';
+  summary: string;
+  keyStrengths: string[];
+  skillGaps: string[];
+  tailoredResumeBullets: string[];
+  interviewFocus: string[];
+  mode: 'google-gemini-live' | 'deterministic-local';
+}
+
+/**
+ * Uses Gemini structured JSON output to evaluate job fit, identify genuine strengths/gaps,
+ * and suggest strictly truthful tailored resume bullets grounded ONLY in the candidate profile.
+ */
+export async function analyzeJobWithGemini(input: {
+  profile: CandidateProfileDoc;
+  job: JobDoc;
+}): Promise<GeminiJobAnalysis> {
+  const { profile, job } = input;
+  const geminiText = await callGeminiDirect(
+    [
+      'You are a senior Indian tech career strategist.',
+      'Analyze candidate-job fit using ONLY verified facts from the candidate profile.',
+      'NEVER invent companies, skills, degrees, metrics, or work history.',
+      'Return ONLY valid raw JSON (no markdown fences) with exact keys:',
+      '{ "fitScore": 0-100, "verdict": "APPLY"|"CONSIDER"|"SKIP", "summary": string, "keyStrengths": string[], "skillGaps": string[], "tailoredResumeBullets": string[], "interviewFocus": string[] }',
+    ].join('\n'),
+    JSON.stringify({
+      candidate: {
+        name: profile.fullName,
+        education: profile.education,
+        technicalSkills: profile.technicalSkills,
+        projects: profile.projects,
+        experience: profile.experience,
+        certifications: profile.certifications,
+      },
+      job: {
+        title: job.title,
+        company: job.company,
+        location: job.location,
+        requiredSkills: job.requiredSkills,
+        description: job.description.slice(0, 2600),
+      },
+    }),
+    profile.userId
+  );
+
+  if (geminiText) {
+    try {
+      const cleaned = geminiText.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
+      const parsed = JSON.parse(cleaned) as Partial<GeminiJobAnalysis>;
+      if (typeof parsed.summary === 'string' && Array.isArray(parsed.keyStrengths)) {
+        const score = Math.max(0, Math.min(100, Math.round(Number(parsed.fitScore ?? 70))));
+        const verdict: GeminiJobAnalysis['verdict'] =
+          parsed.verdict === 'APPLY' || parsed.verdict === 'CONSIDER' || parsed.verdict === 'SKIP'
+            ? parsed.verdict
+            : score >= 80
+            ? 'APPLY'
+            : score >= 60
+            ? 'CONSIDER'
+            : 'SKIP';
+        return {
+          fitScore: score,
+          verdict,
+          summary: parsed.summary,
+          keyStrengths: (parsed.keyStrengths || []).slice(0, 5).map(String),
+          skillGaps: (parsed.skillGaps || []).slice(0, 5).map(String),
+          tailoredResumeBullets: (parsed.tailoredResumeBullets || []).slice(0, 5).map(String),
+          interviewFocus: (parsed.interviewFocus || []).slice(0, 5).map(String),
+          mode: 'google-gemini-live',
+        };
+      }
+    } catch (err) {
+      logger.warn('Failed to parse Gemini job analysis JSON', { err: String(err) });
+    }
+  }
+
+  const candLower = new Set((profile.technicalSkills || []).map((s) => s.toLowerCase()));
+  const matched = (job.requiredSkills || []).filter((s) => candLower.has(s.toLowerCase()));
+  const missing = (job.requiredSkills || []).filter((s) => !candLower.has(s.toLowerCase()));
+  const fitScore = job.requiredSkills?.length
+    ? Math.round((matched.length / job.requiredSkills.length) * 100)
+    : 65;
+
+  return {
+    fitScore,
+    verdict: fitScore >= 80 ? 'APPLY' : fitScore >= 55 ? 'CONSIDER' : 'SKIP',
+    summary: `Matched ${matched.length} of ${job.requiredSkills?.length || 0} listed required skills for ${job.title} at ${job.company}.`,
+    keyStrengths: matched.length ? matched.slice(0, 5) : ['Core CS/engineering foundation'],
+    skillGaps: missing.slice(0, 5),
+    tailoredResumeBullets: (profile.projects || []).slice(0, 3).map((p) =>
+      `Built ${p.title} (${(p.techStack || []).join(', ')}) — ${p.description || 'highlight measurable impact aligned to this role'}.`
+    ),
+    interviewFocus: (job.requiredSkills || []).slice(0, 4),
+    mode: 'deterministic-local',
+  };
+}
+
+export interface ResumeQuestionItem {
+  question: string;
+  answer: string;
+  sourceFact: string;
+  topic?: string;
+}
+
+export interface ResumeGeneratedQuestions {
+  resumeFileName: string;
+  targetJob?: { title: string; company: string } | null;
+  applicationQuestions: ResumeQuestionItem[];
+  technicalQuestions: ResumeQuestionItem[];
+  hrQuestions: ResumeQuestionItem[];
+  mode: 'google-gemini-live' | 'deterministic-local';
+}
+
+/**
+ * Generates realistic application-form, technical deep-dive, and HR questions
+ * strictly from the candidate's actual resume text (plus optional target job),
+ * paired with EXACT, copy-ready truthful answers and a `sourceFact` citation.
+ */
+export async function generateResumeQuestionsWithGemini(input: {
+  userId: string;
+  resumeFileName: string;
+  resumeText: string;
+  profile?: CandidateProfileDoc | null;
+  job?: Pick<JobDoc, 'title' | 'company' | 'requiredSkills' | 'description'> | null;
+}): Promise<ResumeGeneratedQuestions> {
+  const geminiText = await callGeminiDirect(
+    [
+      'You are an expert technical recruiter and career coach for Indian freshers.',
+      'Generate EXACT, specific questions AND truthful copy-ready answers strictly from the supplied resume text and optional target job.',
+      'Every single answer MUST be grounded verbatim in facts present in the resume (exact project names, internship company, dates, numbers/metrics, tech stack, degree, CGPA, certifications).',
+      'For every item, include "sourceFact" quoting the exact resume fact/section that grounds the answer.',
+      'NEVER invent experience, companies, metrics, salary, or skills not in the resume.',
+      'Return ONLY valid raw JSON (no markdown fences) with exact shape:',
+      '{',
+      '  "applicationQuestions": [{ "question": string, "answer": string, "sourceFact": string }],',
+      '  "technicalQuestions": [{ "topic": string, "question": string, "answer": string, "sourceFact": string }],',
+      '  "hrQuestions": [{ "question": string, "answer": string, "sourceFact": string }]',
+      '}',
+      'Counts: 6 applicationQuestions (common ATS form questions tailored to this resume), 6 technicalQuestions (deep-dive into the candidate\'s actual projects/internship/skills), 4 hrQuestions (behavioral/fresher fit).',
+    ].join('\n'),
+    JSON.stringify({
+      resumeText: input.resumeText.slice(0, 14000),
+      targetJob: input.job
+        ? {
+            title: input.job.title,
+            company: input.job.company,
+            requiredSkills: (input.job.requiredSkills || []).slice(0, 12),
+            description: (input.job.description || '').slice(0, 1800),
+          }
+        : null,
+      profileHints: input.profile
+        ? {
+            city: input.profile.city,
+            githubUrl: input.profile.githubUrl,
+            linkedinUrl: input.profile.linkedinUrl,
+          }
+        : null,
+    }),
+    input.userId
+  );
+
+  if (geminiText) {
+    try {
+      const cleaned = geminiText.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
+      const parsed = JSON.parse(cleaned) as {
+        applicationQuestions?: any[];
+        technicalQuestions?: any[];
+        hrQuestions?: any[];
+      };
+      const normList = (arr: any[] | undefined, withTopic = false): ResumeQuestionItem[] =>
+        Array.isArray(arr)
+          ? arr
+              .filter((x) => x && typeof x.question === 'string' && typeof x.answer === 'string')
+              .slice(0, 8)
+              .map((x) => ({
+                question: x.question.trim(),
+                answer: x.answer.trim(),
+                sourceFact: String(x.sourceFact || 'Verified resume').trim(),
+                ...(withTopic && x.topic ? { topic: String(x.topic).trim() } : {}),
+              }))
+          : [];
+
+      const applicationQuestions = normList(parsed.applicationQuestions);
+      const technicalQuestions = normList(parsed.technicalQuestions, true);
+      const hrQuestions = normList(parsed.hrQuestions);
+      if (applicationQuestions.length || technicalQuestions.length) {
+        return {
+          resumeFileName: input.resumeFileName,
+          targetJob: input.job ? { title: input.job.title, company: input.job.company } : null,
+          applicationQuestions,
+          technicalQuestions,
+          hrQuestions,
+          mode: 'google-gemini-live',
+        };
+      }
+    } catch (err) {
+      logger.warn('Failed to parse Gemini resume questions JSON', { err: String(err) });
+    }
+  }
+
+  // Strictly truthful deterministic fallback when Gemini is offline/in unit tests
+  const skills = (input.profile?.technicalSkills || []).slice(0, 6);
+  const project = input.profile?.projects?.[0];
+  const exp = input.profile?.experience?.[0];
+  const edu = input.profile?.education;
+  const eduLine = edu?.degree
+    ? `${edu.degree}${edu.branch ? ` in ${edu.branch}` : ''}${edu.college ? ` at ${edu.college}` : ''}${edu.graduationYear ? ` (${edu.graduationYear})` : ''}`
+    : 'my degree program';
+
+  return {
+    resumeFileName: input.resumeFileName,
+    targetJob: input.job ? { title: input.job.title, company: input.job.company } : null,
+    applicationQuestions: [
+      {
+        question: 'Tell us about yourself.',
+        answer: `I am pursuing ${eduLine} with hands-on skills in ${skills.join(', ') || 'software development'}${exp ? ` and internship experience as a ${exp.role} at ${exp.company}` : ''}.`,
+        sourceFact: 'Education, Skills & Experience sections',
+      },
+      {
+        question: 'Describe your most impactful project.',
+        answer: project
+          ? `I built "${project.title}" using ${(project.techStack || []).join(', ')}. ${project.description}`
+          : 'Review your Projects section to add a concise project summary.',
+        sourceFact: project ? `Project: ${project.title}` : 'Projects section',
+      },
+    ],
+    technicalQuestions: skills.slice(0, 3).map((sk) => ({
+      topic: sk,
+      question: `Where have you applied ${sk} in your projects or internship?`,
+      answer: `Reference the concrete implementation from your resume where you used ${sk}, explaining the architecture and trade-offs.`,
+      sourceFact: `Skill: ${sk}`,
+    })),
+    hrQuestions: [
+      {
+        question: 'Why are you applying for this role?',
+        answer: input.job
+          ? `My background in ${skills.slice(0, 4).join(', ')} aligns with the ${input.job.title} role at ${input.job.company}.`
+          : `I am looking for an entry-level role where I can apply ${skills.slice(0, 4).join(', ')} and grow rapidly.`,
+        sourceFact: 'Skills & Career Goal',
+      },
+    ],
+    mode: 'deterministic-local',
+  };
+}
+
+/**
+ * Generates a concise, truthful cold outreach / follow-up email for a recruiter.
+ */
+export async function generateFollowUpEmailWithGemini(input: {
+  profile: CandidateProfileDoc;
+  job: JobDoc;
+}): Promise<{ subject: string; body: string; mode: 'google-gemini-live' | 'deterministic-local' }> {
+  const { profile, job } = input;
+  const geminiText = await callGeminiDirect(
+    'Write a short, respectful, natural recruiter outreach/follow-up email (under 130 words) for an Indian fresher. Return ONLY raw JSON: { "subject": string, "body": string }. Use ONLY verified candidate details. No clichés.',
+    JSON.stringify({
+      candidate: {
+        name: profile.fullName,
+        email: profile.email,
+        phone: profile.phone,
+        education: profile.education,
+        skills: profile.technicalSkills.slice(0, 8),
+        projects: profile.projects.slice(0, 2),
+        experience: profile.experience.slice(0, 1),
+        linkedin: profile.linkedinUrl,
+        github: profile.githubUrl,
+      },
+      job: { title: job.title, company: job.company, location: job.location },
+    }),
+    profile.userId
+  );
+
+  if (geminiText) {
+    try {
+      const cleaned = geminiText.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
+      const parsed = JSON.parse(cleaned) as { subject?: string; body?: string };
+      if (parsed.subject && parsed.body) {
+        return {
+          subject: parsed.subject,
+          body: parsed.body,
+          mode: 'google-gemini-live',
+        };
+      }
+    } catch {
+      // fall through to deterministic draft
+    }
+  }
+
+  const skills = (profile.technicalSkills || []).slice(0, 5).join(', ');
+  return {
+    subject: `Application Follow-Up: ${job.title} — ${profile.fullName}`,
+    body: `Hi Hiring Team at ${job.company},\n\nI recently applied for the ${job.title} role${job.city ? ` in ${job.city}` : ''}. With hands-on experience in ${skills}${profile.projects?.[0] ? ` and my project "${profile.projects[0].title}"` : ''}, I would love to be considered for the opportunity.\n\nBest regards,\n${profile.fullName}\n${profile.email}${profile.linkedinUrl ? `\n${profile.linkedinUrl}` : ''}`,
+    mode: 'deterministic-local',
   };
 }

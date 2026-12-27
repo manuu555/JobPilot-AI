@@ -4,7 +4,11 @@ import { db } from '../db/database.js';
 import { asyncHandler, AppError } from '../middleware/errorHandler.js';
 import { requireAuth, type AuthRequest } from '../middleware/auth.js';
 import { computeHybridMatch } from '../services/matchingService.js';
-import { generateApplicationAnswer } from '../services/aiClient.js';
+import {
+  analyzeJobWithGemini,
+  generateApplicationAnswer,
+  generateFollowUpEmailWithGemini,
+} from '../services/aiClient.js';
 import {
   sendRealEmailApplication,
   submitToAuthorizedGreenhouseApi,
@@ -27,6 +31,13 @@ import {
   resumeApplicationWorkflow,
   emitSmartNotification,
 } from '../services/applicationWorkflowService.js';
+import { matchesTargetRole } from '../services/autopilotService.js';
+import {
+  getBrowserApplyStatus,
+  skipCurrentBrowserJob,
+  startBrowserApplyQueue,
+  stopBrowserApply,
+} from '../services/browserApplyService.js';
 import { recordAudit } from '../services/auditService.js';
 import { createId } from '../utils/crypto.js';
 import type {
@@ -78,6 +89,105 @@ router.get(
         failed: apps.filter((a) => a.status === 'failed').length,
       },
     });
+  })
+);
+
+/**
+ * Live Pipeline Analytics & Skill-Gap Intelligence for the candidate's dashboard.
+ */
+router.get(
+  '/analytics',
+  asyncHandler(async (req: AuthRequest, res) => {
+    const userId = req.user!.id;
+    const [profile, prefs, activeJobs, apps] = await Promise.all([
+      db.findOne<CandidateProfileDoc>('candidate_profiles', { userId }),
+      db.findOne<JobPreferenceDoc>('job_preferences', { userId }),
+      db.find<JobDoc>('jobs', { status: 'active', isDemo: false }),
+      db.find<ApplicationDoc>('applications', { userId }),
+    ]);
+
+    const targetRoles = prefs?.targetRoles || [];
+    const companyCounts = new Map<string, number>();
+    const skillGaps = new Map<string, number>();
+    let targetMatched = 0;
+    let eligible80 = 0;
+
+    if (profile) {
+      for (const job of activeJobs) {
+        const isTarget = matchesTargetRole(job.title, targetRoles);
+        if (isTarget) targetMatched += 1;
+        const m = computeHybridMatch(profile, prefs, job);
+        if (m.eligible && m.score >= 80 && isTarget) {
+          eligible80 += 1;
+          companyCounts.set(job.company, (companyCounts.get(job.company) || 0) + 1);
+          for (const sk of m.missingSkills || []) {
+            skillGaps.set(sk, (skillGaps.get(sk) || 0) + 1);
+          }
+        }
+      }
+    }
+
+    res.json({
+      funnel: {
+        discovered: activeJobs.length,
+        targetMatched,
+        eligible80,
+        prepared: apps.filter((a) => a.status === 'pending_review' || a.status === 'ready_to_apply').length,
+        applied: apps.filter((a) => SUCCESSFUL_STATUSES.has(a.status)).length,
+        interviews: apps.filter((a) => a.status === 'interview' || a.status === 'assessment').length,
+        failed: apps.filter((a) => a.status === 'failed').length,
+      },
+      topCompanies: Array.from(companyCounts.entries())
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 6)
+        .map(([company, count]) => ({ company, count })),
+      topSkillGaps: Array.from(skillGaps.entries())
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 6)
+        .map(([skill, count]) => ({ skill, count })),
+    });
+  })
+);
+
+/**
+ * Safely removes ONLY unsubmitted `pending_review` drafts whose job is now ineligible
+ * (senior / SDE II+ / Manager / Director / HR / Finance / Design / non-target).
+ * NEVER deletes `applied`, `assessment`, `interview`, `selected`, or confirmed records!
+ */
+router.post(
+  '/cleanup-ineligible',
+  asyncHandler(async (req: AuthRequest, res) => {
+    const userId = req.user!.id;
+    const [profile, prefs, apps] = await Promise.all([
+      db.findOne<CandidateProfileDoc>('candidate_profiles', { userId }),
+      db.findOne<JobPreferenceDoc>('job_preferences', { userId }),
+      db.find<ApplicationDoc>('applications', { userId, status: 'pending_review' }),
+    ]);
+    if (!profile) throw new AppError(400, 'Profile not found.');
+
+    const targetRoles = prefs?.targetRoles || [];
+    let removed = 0;
+    for (const a of apps) {
+      if (a.confirmationId || SUCCESSFUL_STATUSES.has(a.status)) continue;
+      const job = await db.findById<JobDoc>('jobs', a.jobId);
+      if (!job) continue;
+      const m = computeHybridMatch(profile, prefs, job);
+      const isTarget = matchesTargetRole(job.title, targetRoles);
+      if (!m.eligible || (targetRoles.length > 0 && !isTarget)) {
+        await db.deleteOne('applications', { _id: a._id });
+        removed += 1;
+      }
+    }
+
+    await recordAudit({
+      userId,
+      actorRole: req.user!.role,
+      action: 'CLEANUP_INELIGIBLE_DRAFTS',
+      resource: 'applications',
+      metadata: { removed },
+    });
+
+    res.json({ ok: true, removed, message: `Removed ${removed} ineligible/senior draft(s). All confirmed & applied records preserved.` });
   })
 );
 
@@ -719,6 +829,74 @@ router.post(
     });
 
     res.json(generated);
+  })
+);
+
+router.post(
+  '/ai-analyze-job',
+  asyncHandler(async (req: AuthRequest, res) => {
+    const userId = req.user!.id;
+    const { jobId } = z.object({ jobId: z.string().min(1) }).parse(req.body);
+    const job = await db.findById<JobDoc>('jobs', jobId);
+    if (!job) throw new AppError(404, 'Job not found.');
+    const profile = await db.findOne<CandidateProfileDoc>('candidate_profiles', { userId });
+    if (!profile) throw new AppError(400, 'Complete your profile first.');
+    const analysis = await analyzeJobWithGemini({ profile, job });
+    res.json(analysis);
+  })
+);
+
+router.post(
+  '/browser-apply',
+  asyncHandler(async (req: AuthRequest, res) => {
+    const body = z
+      .object({
+        jobId: z.string().optional(),
+        autoSubmit: z.boolean().default(true),
+        maxJobs: z.number().int().min(1).max(20).optional(),
+      })
+      .parse(req.body || {});
+    try {
+      const session = await startBrowserApplyQueue(req.user!.id, body);
+      res.status(202).json(session);
+    } catch (err) {
+      throw new AppError(400, err instanceof Error ? err.message : String(err));
+    }
+  })
+);
+
+router.get(
+  '/browser-apply/status',
+  asyncHandler(async (req: AuthRequest, res) => {
+    res.json({ session: getBrowserApplyStatus(req.user!.id) });
+  })
+);
+
+router.post(
+  '/browser-apply/stop',
+  asyncHandler(async (req: AuthRequest, res) => {
+    res.json(stopBrowserApply(req.user!.id));
+  })
+);
+
+router.post(
+  '/browser-apply/skip',
+  asyncHandler(async (req: AuthRequest, res) => {
+    res.json(skipCurrentBrowserJob(req.user!.id));
+  })
+);
+
+router.post(
+  '/ai-followup-email',
+  asyncHandler(async (req: AuthRequest, res) => {
+    const userId = req.user!.id;
+    const { jobId } = z.object({ jobId: z.string().min(1) }).parse(req.body);
+    const job = await db.findById<JobDoc>('jobs', jobId);
+    if (!job) throw new AppError(404, 'Job not found.');
+    const profile = await db.findOne<CandidateProfileDoc>('candidate_profiles', { userId });
+    if (!profile) throw new AppError(400, 'Complete your profile first.');
+    const draft = await generateFollowUpEmailWithGemini({ profile, job });
+    res.json(draft);
   })
 );
 

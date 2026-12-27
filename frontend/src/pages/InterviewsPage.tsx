@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input, Label, Select } from '@/components/ui/input';
 import { EmptyState } from '@/components/ui/feedback';
+import { InterviewsIcon } from '@/components/NavIcons';
 import { formatLabel } from '@/lib/utils';
 
 export default function InterviewsPage() {
@@ -51,11 +52,14 @@ export default function InterviewsPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">Interview Preparation</h1>
-        <p className="text-sm text-muted-foreground">
-          Generate role-specific technical questions, HR answers, coding practice, and checklists.
-        </p>
+      <div className="flex items-center gap-3.5">
+        <InterviewsIcon className="h-11 w-11" />
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight">Interview Preparation</h1>
+          <p className="text-sm text-muted-foreground">
+            Generate role-specific technical questions, HR answers, coding practice, and checklists.
+          </p>
+        </div>
       </div>
 
       <Card>

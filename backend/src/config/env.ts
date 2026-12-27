@@ -57,7 +57,7 @@ export const env = {
   ashbyBoards: toList(process.env.ASHBY_BOARDS),
   smartRecruitersCompanies: toList(process.env.SMARTRECRUITERS_COMPANIES),
 
-  ingestionCronMinutes: Number(process.env.INGESTION_CRON_MINUTES || 30),
+  ingestionCronMinutes: Number(process.env.INGESTION_CRON_MINUTES || 120),
   ingestionMaxRetries: Number(process.env.INGESTION_MAX_RETRIES || 3),
   ingestionRateLimitMs: Number(process.env.INGESTION_RATE_LIMIT_MS || 400),
 

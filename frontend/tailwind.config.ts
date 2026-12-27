@@ -39,6 +39,14 @@ const config: Config = {
           DEFAULT: 'hsl(var(--card))',
           foreground: 'hsl(var(--card-foreground))',
         },
+        sapphire: {
+          obsidian: '#111522',
+          deep: '#1E263B',
+          indigo: '#303D59',
+          steel: '#536684',
+          ice: '#98A9C4',
+          frost: '#DCE3EF',
+        },
       },
       borderRadius: {
         lg: 'var(--radius)',

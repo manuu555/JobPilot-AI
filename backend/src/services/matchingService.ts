@@ -209,10 +209,21 @@ export function computeHybridMatch(
   let fresherScore = 16;
   const candExp = estimateCandidateExperienceYears(profile);
 
+  const titleLower = (job.title || '').toLowerCase();
+  const isSeniorTitle =
+    /\b(senior|sr\.?|staff|principal|lead|manager|director|vp|vice\s+president|head\s+of|architect|sde[\s-]*(ii|iii|iv|2|3|4)|swe[\s-]*(ii|iii|iv|2|3|4)|engineer[\s-]*(ii|iii|iv|2|3|4)|developer[\s-]*(ii|iii|iv|2|3|4)|scientist[\s-]*(ii|iii|iv|2|3|4)|analyst[\s-]*(ii|iii|iv|2|3|4)|executive|hrbp|counsel|attorney|accountant|payroll)\b/i.test(
+      titleLower
+    );
+
   if (job.minExperienceYears > 1 && candExp < job.minExperienceYears) {
     fresherScore = 2;
     eligibilityFailures.push(
       `Minimum ${job.minExperienceYears} years experience required (estimated fresher experience: ${candExp} yrs).`
+    );
+  } else if (isSeniorTitle && candExp < 2) {
+    fresherScore = 2;
+    eligibilityFailures.push(
+      `Senior / experienced role title detected ("${job.title}") — not suitable for freshers.`
     );
   } else if (job.minExperienceYears <= 1 || job.experienceLevel === 'fresher' || job.experienceLevel === 'internship') {
     fresherScore = 20;

@@ -8,7 +8,7 @@ import { asyncHandler, AppError } from '../middleware/errorHandler.js';
 import { requireAuth, type AuthRequest } from '../middleware/auth.js';
 import { storageService } from '../services/storageService.js';
 import { extractTextFromResume } from '../services/resumeExtractService.js';
-import { parseResumeWithAi } from '../services/aiClient.js';
+import { generateResumeQuestionsWithGemini, parseResumeWithAi } from '../services/aiClient.js';
 import { computeProfileCompletion } from '../services/profileService.js';
 import { recomputeMatchesForUser } from '../services/ingestionService.js';
 import { recordAudit } from '../services/auditService.js';
@@ -151,6 +151,60 @@ router.post(
 );
 
 router.post(
+  '/generate-questions',
+  asyncHandler(async (req: AuthRequest, res) => {
+    const userId = req.user!.id;
+    const { resumeId, jobId } = z
+      .object({
+        resumeId: z.string().optional(),
+        jobId: z.string().optional(),
+      })
+      .parse(req.body || {});
+
+    const resume = resumeId
+      ? await db.findOne<ResumeDoc>('resumes', { _id: resumeId, userId })
+      : (await db.find<ResumeDoc>('resumes', { userId }, { sort: { isPrimary: -1, createdAt: -1 }, limit: 1 }))[0];
+
+    if (!resume) throw new AppError(404, 'Upload a resume first to generate tailored questions.');
+    if (!resume.extractedText || resume.extractedText.trim().length < 20) {
+      throw new AppError(400, 'Resume text is too short. Upload a text-selectable PDF or DOCX.');
+    }
+
+    const [profile, job] = await Promise.all([
+      db.findOne<CandidateProfileDoc>('candidate_profiles', { userId }),
+      jobId ? db.findById<JobDoc>('jobs', jobId) : Promise.resolve(null),
+    ]);
+
+    const generated = await generateResumeQuestionsWithGemini({
+      userId,
+      resumeFileName: resume.fileName,
+      resumeText: resume.extractedText,
+      profile,
+      job,
+    });
+
+    await recordAudit({
+      userId,
+      actorRole: req.user!.role,
+      action: 'RESUME_QUESTIONS_GENERATED',
+      resource: 'resumes',
+      resourceId: resume._id,
+      metadata: {
+        mode: generated.mode,
+        jobId: jobId || null,
+        counts: {
+          application: generated.applicationQuestions.length,
+          technical: generated.technicalQuestions.length,
+          hr: generated.hrQuestions.length,
+        },
+      },
+    });
+
+    res.json(generated);
+  })
+);
+
+router.post(
   '/analyze',
   asyncHandler(async (req: AuthRequest, res) => {
     const { resumeId } = z.object({ resumeId: z.string().optional() }).parse(req.body || {});
@@ -167,7 +221,7 @@ router.post(
       );
     }
 
-    const parsedData = await parseResumeWithAi(resume.extractedText);
+    const parsedData = await parseResumeWithAi(resume.extractedText, userId);
     const updated = await db.updateOne<ResumeDoc>('resumes', { _id: resume._id }, { parsedData });
 
     await recordAudit({

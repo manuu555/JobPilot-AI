@@ -68,6 +68,16 @@ export function createApp() {
     );
   }
 
+  app.get('/', (_req, res) => {
+    res.json({
+      status: 'ok',
+      service: 'JobPilot AI Backend API',
+      frontendUrl: env.appUrl,
+      health: '/api/health',
+      message: 'Backend is running. Open the frontend UI at http://localhost:5173',
+    });
+  });
+
   app.get('/api/health', async (_req, res) => {
     const aiHealth = await checkAiServiceHealth();
     res.json({

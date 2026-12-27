@@ -1,5 +1,10 @@
+<<<<<<< Updated upstream
 import React, { useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
+=======
+import React, { useState } from 'react';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+>>>>>>> Stashed changes
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import {
@@ -8,6 +13,7 @@ import {
   BookmarkCheck,
   CheckCircle2,
   AlertTriangle,
+  Chrome,
   ExternalLink,
   Loader2,
   Sparkles,
@@ -31,6 +37,7 @@ import { recordRecentJob } from '@/lib/recentJobs';
 
 export default function JobDetailPage() {
   const { id } = useParams<{ id: string }>();
+  const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const qc = useQueryClient();
   const { user } = useAuth();
@@ -38,12 +45,69 @@ export default function JobDetailPage() {
   const [prepOpen, setPrepOpen] = useState(searchParams.get('apply') === 'true');
   const [preparing, setPreparing] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [autoApplyingChrome, setAutoApplyingChrome] = useState(false);
   const [prepData, setPrepData] = useState<any>(null);
   const [coverLetter, setCoverLetter] = useState('');
   const [candidateConfirmed, setCandidateConfirmed] = useState(false);
   const [externalConfirmId, setExternalConfirmId] = useState('');
   const [applyChannel, setApplyChannel] = useState<'external_redirect' | 'direct_email'>('external_redirect');
   const [recruiterEmail, setRecruiterEmail] = useState('');
+  const [aiAnalysis, setAiAnalysis] = useState<any>(null);
+  const [analyzingAi, setAnalyzingAi] = useState(false);
+  const [outreachDraft, setOutreachDraft] = useState<{ subject: string; body: string; mode: string } | null>(null);
+  const [draftingOutreach, setDraftingOutreach] = useState(false);
+
+  const runGeminiJobAnalysis = async () => {
+    if (!id) return;
+    setAnalyzingAi(true);
+    try {
+      const res = await api.post('/applications/ai-analyze-job', { jobId: id });
+      setAiAnalysis(res);
+      toast.success(
+        res.mode === 'google-gemini-live'
+          ? 'Gemini Live analysis ready!'
+          : 'Job fit analysis generated (connect Gemini for deeper insights).'
+      );
+    } catch (err: any) {
+      toast.error(err.message);
+    } finally {
+      setAnalyzingAi(false);
+    }
+  };
+
+  const handleAutoApplyInChrome = async () => {
+    if (!id) return;
+    setAutoApplyingChrome(true);
+    try {
+      await api.post('/applications/browser-apply', { jobId: id, autoSubmit: true });
+      toast.success('Live Chrome Auto-Apply launched for this job!');
+      qc.invalidateQueries({ queryKey: ['browser-apply-status'] });
+      navigate('/automation');
+    } catch (err: any) {
+      toast.error(err.message || 'Could not launch Chrome Auto-Apply');
+    } finally {
+      setAutoApplyingChrome(false);
+    }
+  };
+
+  const runFollowUpDraft = async () => {
+    if (!id) return;
+    setDraftingOutreach(true);
+    try {
+      const res = await api.post<{ subject: string; body: string; mode: string }>(
+        '/applications/ai-followup-email',
+        { jobId: id }
+      );
+      setOutreachDraft(res);
+      toast.success(
+        res.mode === 'google-gemini-live' ? 'Gemini outreach email drafted!' : 'Outreach draft generated.'
+      );
+    } catch (err: any) {
+      toast.error(err.message);
+    } finally {
+      setDraftingOutreach(false);
+    }
+  };
 
   const { data, isLoading } = useQuery({
     queryKey: ['job', id],
@@ -203,8 +267,12 @@ export default function JobDetailPage() {
                   Original Listing <ExternalLink className="h-4 w-4" />
                 </a>
               </Button>
-              <Button onClick={handlePrepare}>
+              <Button variant="outline" onClick={handlePrepare}>
                 <Sparkles className="h-4 w-4" /> Review & Apply
+              </Button>
+              <Button onClick={handleAutoApplyInChrome} disabled={autoApplyingChrome}>
+                {autoApplyingChrome ? <Loader2 className="h-4 w-4 animate-spin" /> : <Chrome className="h-4 w-4" />}
+                {autoApplyingChrome ? 'Launching Chrome...' : 'Auto-Apply in Chrome'}
               </Button>
             </div>
           </div>
@@ -387,6 +455,94 @@ export default function JobDetailPage() {
                 </div>
               )}
             </CardContent>
+          </Card>
+
+          {/* Advanced Gemini AI Job Co-Pilot */}
+          <Card>
+            <CardHeader className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+              <div>
+                <CardTitle className="flex items-center gap-2">
+                  <Sparkles className="h-4 w-4 text-primary" /> Gemini AI Job Co-Pilot
+                </CardTitle>
+                <CardDescription>
+                  Get a live AI fit verdict, tailored resume bullets (strictly truthful), and a recruiter outreach email.
+                </CardDescription>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Button size="sm" onClick={runGeminiJobAnalysis} disabled={analyzingAi}>
+                  {analyzingAi ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
+                  {aiAnalysis ? 'Re-Analyze Fit' : 'Analyze Fit + Bullets'}
+                </Button>
+                <Button size="sm" variant="outline" onClick={runFollowUpDraft} disabled={draftingOutreach}>
+                  {draftingOutreach ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
+                  Draft Outreach Email
+                </Button>
+              </div>
+            </CardHeader>
+            {(aiAnalysis || outreachDraft) && (
+              <CardContent className="space-y-4 border-t border-border/70 pt-4 text-sm">
+                {aiAnalysis && (
+                  <div className="space-y-3">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Badge variant={aiAnalysis.verdict === 'APPLY' ? 'success' : aiAnalysis.verdict === 'CONSIDER' ? 'warning' : 'danger'}>
+                        Verdict: {aiAnalysis.verdict} · {aiAnalysis.fitScore}%
+                      </Badge>
+                      <Badge variant="outline">{aiAnalysis.mode}</Badge>
+                    </div>
+                    <p className="text-muted-foreground">{aiAnalysis.summary}</p>
+                    {aiAnalysis.tailoredResumeBullets?.length > 0 && (
+                      <div className="glass-pill rounded-2xl p-3.5 space-y-1.5">
+                        <div className="flex items-center justify-between">
+                          <p className="text-xs font-semibold text-foreground">Tailored Resume Bullets (Copy to Resume)</p>
+                          <button
+                            type="button"
+                            className="text-[11px] font-medium text-primary hover:underline"
+                            onClick={() => {
+                              navigator.clipboard.writeText(aiAnalysis.tailoredResumeBullets.map((b: string) => `• ${b}`).join('\n'));
+                              toast.success('Copied tailored bullets!');
+                            }}
+                          >
+                            Copy All
+                          </button>
+                        </div>
+                        <ul className="list-disc pl-5 text-xs text-muted-foreground space-y-1">
+                          {aiAnalysis.tailoredResumeBullets.map((b: string, idx: number) => (
+                            <li key={idx}>{b}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                    {aiAnalysis.interviewFocus?.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5">
+                        <span className="text-xs font-medium text-muted-foreground mr-1">Interview Focus:</span>
+                        {aiAnalysis.interviewFocus.map((topic: string, idx: number) => (
+                          <Badge key={idx} variant="secondary">{topic}</Badge>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {outreachDraft && (
+                  <div className="glass-pill rounded-2xl p-3.5 space-y-2 text-xs">
+                    <div className="flex items-center justify-between">
+                      <p className="font-semibold text-foreground">Subject: {outreachDraft.subject}</p>
+                      <button
+                        type="button"
+                        className="font-medium text-primary hover:underline"
+                        onClick={() => {
+                          navigator.clipboard.writeText(`Subject: ${outreachDraft.subject}\n\n${outreachDraft.body}`);
+                          toast.success('Outreach email copied!');
+                        }}
+                      >
+                        Copy Email
+                      </button>
+                    </div>
+                    <p className="whitespace-pre-line text-muted-foreground">{outreachDraft.body}</p>
+                  </div>
+                )}
+              </CardContent>
+            )}
           </Card>
         </div>
 

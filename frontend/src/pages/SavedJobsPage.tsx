@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { Bookmark } from 'lucide-react';
 import { api } from '@/lib/api';
 import { JobCard } from '@/components/JobCard';
+import { SavedIcon } from '@/components/NavIcons';
 import { Button } from '@/components/ui/button';
 import { EmptyState, Skeleton } from '@/components/ui/feedback';
 import type { Job, JobMatch } from '@/types';
@@ -28,9 +29,12 @@ export default function SavedJobsPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">Saved Jobs</h1>
-        <p className="text-sm text-muted-foreground">Bookmarked opportunities ready for review and application.</p>
+      <div className="flex items-center gap-3.5">
+        <SavedIcon className="h-11 w-11" />
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight">Saved Jobs</h1>
+          <p className="text-sm text-muted-foreground">Bookmarked opportunities ready for review and application.</p>
+        </div>
       </div>
 
       {isLoading ? (

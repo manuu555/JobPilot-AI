@@ -8,6 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Button } from '@/components/ui/button';
 import { Input, Label, Select, Textarea } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
+import { ProfileIcon } from '@/components/NavIcons';
 import type { CandidateProfile, JobPreferences, ProjectItem } from '@/types';
 
 export default function ProfilePage() {
@@ -50,6 +51,11 @@ export default function ProfilePage() {
         currentCtcLpa: profile.currentCtcLpa !== undefined && profile.currentCtcLpa !== null ? Number(profile.currentCtcLpa) : null,
         expectedCtcLpa: profile.expectedCtcLpa !== undefined && profile.expectedCtcLpa !== null ? Number(profile.expectedCtcLpa) : null,
         noticePeriodDays: profile.noticePeriodDays !== undefined && profile.noticePeriodDays !== null ? Number(profile.noticePeriodDays) : null,
+        eeoPreferences: profile.eeoPreferences || {},
+        workDeclarations: profile.workDeclarations || {},
+        checkboxConsents: profile.checkboxConsents || {},
+        codingProfiles: profile.codingProfiles || {},
+        homeAddress: profile.homeAddress || '',
         technicalSkills: skillsText.split(',').map((s) => s.trim()).filter(Boolean),
         education: profile.education,
         projects: profile.projects,
@@ -109,9 +115,12 @@ export default function ProfilePage() {
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">My Profile</h1>
-          <p className="text-sm text-muted-foreground">Manage your single source of truth for matching and autofill.</p>
+        <div className="flex items-center gap-3.5">
+          <ProfileIcon className="h-11 w-11" />
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight">My Profile</h1>
+            <p className="text-sm text-muted-foreground">Manage your single source of truth for matching and autofill.</p>
+          </div>
         </div>
         <Badge variant="default">{profile.profileCompletion}% Complete</Badge>
       </div>
@@ -208,6 +217,14 @@ export default function ProfilePage() {
                 <Label>State</Label>
                 <Input value={profile.state} onChange={(e) => setProfile({ ...profile, state: e.target.value })} />
               </div>
+              <div className="space-y-1.5 sm:col-span-2">
+                <Label>Home / Street Address (optional — exact address for forms asking Home Address)</Label>
+                <Input
+                  placeholder="House/Flat No, Street, Area, City, State, PIN Code"
+                  value={profile.homeAddress || ''}
+                  onChange={(e) => setProfile({ ...profile, homeAddress: e.target.value })}
+                />
+              </div>
               <div className="space-y-1.5">
                 <Label>GitHub URL</Label>
                 <Input value={profile.githubUrl || ''} onChange={(e) => setProfile({ ...profile, githubUrl: e.target.value })} />
@@ -227,6 +244,279 @@ export default function ProfilePage() {
               <div className="space-y-1.5 sm:col-span-2">
                 <Label>Headline / Summary</Label>
                 <Textarea value={profile.summary || ''} onChange={(e) => setProfile({ ...profile, summary: e.target.value })} />
+              </div>
+              <div className="sm:col-span-2 glass-pill rounded-2xl p-4 space-y-3">
+                <div>
+                  <p className="text-xs font-semibold text-foreground">
+                    Voluntary EEO Self-Identification (Optional — You Control These)
+                  </p>
+                  <p className="text-[11px] text-muted-foreground mt-0.5">
+                    JobPilot never guesses demographic fields. Leave blank to keep empty on employer forms, or pick your own explicit response (including &ldquo;Decline to self-identify&rdquo;) for auto-fill.
+                  </p>
+                </div>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="space-y-1">
+                    <Label className="text-xs">Gender / Sex</Label>
+                    <Select
+                      value={profile.eeoPreferences?.gender || ''}
+                      onChange={(e) =>
+                        setProfile({
+                          ...profile,
+                          eeoPreferences: { ...profile.eeoPreferences, gender: e.target.value },
+                        })
+                      }
+                    >
+                      <option value="">Leave empty (ask me)</option>
+                      <option value="Decline to self-identify">Decline to self-identify / Prefer not to say</option>
+                      <option value="Male">Male</option>
+                      <option value="Female">Female</option>
+                      <option value="Non-binary">Non-binary</option>
+                    </Select>
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-xs">Are you Hispanic / Latino?</Label>
+                    <Select
+                      value={profile.eeoPreferences?.hispanicLatino || ''}
+                      onChange={(e) =>
+                        setProfile({
+                          ...profile,
+                          eeoPreferences: { ...profile.eeoPreferences, hispanicLatino: e.target.value },
+                        })
+                      }
+                    >
+                      <option value="">Leave empty (ask me)</option>
+                      <option value="Decline to self-identify">Decline to self-identify / Prefer not to say</option>
+                      <option value="No">No</option>
+                      <option value="Yes">Yes</option>
+                    </Select>
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-xs">Veteran Status</Label>
+                    <Select
+                      value={profile.eeoPreferences?.veteranStatus || ''}
+                      onChange={(e) =>
+                        setProfile({
+                          ...profile,
+                          eeoPreferences: { ...profile.eeoPreferences, veteranStatus: e.target.value },
+                        })
+                      }
+                    >
+                      <option value="">Leave empty (ask me)</option>
+                      <option value="Decline to self-identify">Decline to self-identify / I don't wish to answer</option>
+                      <option value="I am not a protected veteran">I am not a protected veteran</option>
+                      <option value="I identify as one or more of the classifications of a protected veteran">I am a protected veteran</option>
+                    </Select>
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-xs">Disability Status</Label>
+                    <Select
+                      value={profile.eeoPreferences?.disabilityStatus || ''}
+                      onChange={(e) =>
+                        setProfile({
+                          ...profile,
+                          eeoPreferences: { ...profile.eeoPreferences, disabilityStatus: e.target.value },
+                        })
+                      }
+                    >
+                      <option value="">Leave empty (ask me)</option>
+                      <option value="Decline to self-identify">I don't wish to answer / Decline</option>
+                      <option value="No, I do not have a disability">No, I do not have a disability</option>
+                      <option value="Yes, I have a disability">Yes, I have a disability</option>
+                    </Select>
+                  </div>
+                </div>
+              </div>
+              <div className="sm:col-span-2 glass-pill rounded-2xl p-4 space-y-3">
+                <div>
+                  <p className="text-xs font-semibold text-foreground">
+                    Work-Eligibility &amp; Recurring Declarations (Optional — Set Once)
+                  </p>
+                  <p className="text-[11px] text-muted-foreground mt-0.5">
+                    JobPilot never guesses legal or visa answers. Select your own truthful answer once to auto-fill these recurring dropdowns on GitLab, Zscaler, Stripe, Lever, and Greenhouse.
+                  </p>
+                </div>
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                  <div className="space-y-1">
+                    <Label className="text-xs">Employment agreements / restrictions?</Label>
+                    <Select
+                      value={profile.workDeclarations?.hasEmploymentRestrictions || ''}
+                      onChange={(e) =>
+                        setProfile({
+                          ...profile,
+                          workDeclarations: {
+                            ...profile.workDeclarations,
+                            hasEmploymentRestrictions: e.target.value as 'Yes' | 'No' | '',
+                          },
+                        })
+                      }
+                    >
+                      <option value="">Leave empty (ask me)</option>
+                      <option value="No">No</option>
+                      <option value="Yes">Yes</option>
+                    </Select>
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-xs">Legal right to work in India?</Label>
+                    <Select
+                      value={profile.workDeclarations?.authorizedToWorkInIndia || ''}
+                      onChange={(e) =>
+                        setProfile({
+                          ...profile,
+                          workDeclarations: {
+                            ...profile.workDeclarations,
+                            authorizedToWorkInIndia: e.target.value as 'Yes' | 'No' | '',
+                          },
+                        })
+                      }
+                    >
+                      <option value="">Leave empty (ask me)</option>
+                      <option value="Yes">Yes</option>
+                      <option value="No">No</option>
+                    </Select>
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-xs">Require visa sponsorship in India?</Label>
+                    <Select
+                      value={profile.workDeclarations?.requiresVisaSponsorship || ''}
+                      onChange={(e) =>
+                        setProfile({
+                          ...profile,
+                          workDeclarations: {
+                            ...profile.workDeclarations,
+                            requiresVisaSponsorship: e.target.value as 'Yes' | 'No' | '',
+                          },
+                        })
+                      }
+                    >
+                      <option value="">Leave empty (ask me)</option>
+                      <option value="No">No</option>
+                      <option value="Yes">Yes</option>
+                    </Select>
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-xs">Gov. procurement / contract award involvement?</Label>
+                    <Select
+                      value={profile.workDeclarations?.governmentProcurementHistory || ''}
+                      onChange={(e) =>
+                        setProfile({
+                          ...profile,
+                          workDeclarations: {
+                            ...profile.workDeclarations,
+                            governmentProcurementHistory: e.target.value as 'Yes' | 'No' | '',
+                          },
+                        })
+                      }
+                    >
+                      <option value="">Leave empty (ask me)</option>
+                      <option value="No">No</option>
+                      <option value="Yes">Yes</option>
+                    </Select>
+                  </div>
+                </div>
+              </div>
+              <div className="sm:col-span-2 glass-pill rounded-2xl p-4 space-y-2.5">
+                <div>
+                  <p className="text-xs font-semibold text-foreground">
+                    Pre-Authorized Acknowledgement Checkboxes (Optional — Explicit Opt-In)
+                  </p>
+                  <p className="text-[11px] text-muted-foreground mt-0.5">
+                    All boxes start OFF. Turn on only the recurring acknowledgements you personally consent to let JobPilot tick for you during auto-apply (you can turn them off anytime). Legal penalty, non-compete, bond, and background-check boxes always stay manual.
+                  </p>
+                </div>
+                <div className="space-y-2 text-xs">
+                  <label className="flex items-center gap-2.5 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(profile.checkboxConsents?.privacyPolicyConsent)}
+                      onChange={(e) =>
+                        setProfile({
+                          ...profile,
+                          checkboxConsents: { ...profile.checkboxConsents, privacyPolicyConsent: e.target.checked },
+                        })
+                      }
+                    />
+                    <span>I pre-authorize JobPilot to check <strong>Privacy Policy / Notice</strong> acknowledgements on my behalf.</span>
+                  </label>
+                  <label className="flex items-center gap-2.5 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(profile.checkboxConsents?.confidentialInfoConsent)}
+                      onChange={(e) =>
+                        setProfile({
+                          ...profile,
+                          checkboxConsents: { ...profile.checkboxConsents, confidentialInfoConsent: e.target.checked },
+                        })
+                      }
+                    />
+                    <span>I pre-authorize JobPilot to check <strong>Confidential Information</strong> acknowledgements on my behalf.</span>
+                  </label>
+                  <label className="flex items-center gap-2.5 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(profile.checkboxConsents?.gdprDemographicConsent)}
+                      onChange={(e) =>
+                        setProfile({
+                          ...profile,
+                          checkboxConsents: { ...profile.checkboxConsents, gdprDemographicConsent: e.target.checked },
+                        })
+                      }
+                    />
+                    <span>I pre-authorize JobPilot to check <strong>GDPR / Demographic Data</strong> survey consent boxes on my behalf.</span>
+                  </label>
+                </div>
+              </div>
+
+              <div className="glass-pill rounded-2xl p-4 space-y-3">
+                <div>
+                  <Label className="text-sm font-semibold">Competitive Programming Ratings (Optional)</Label>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    Used only when an employer asks for exact Codeforces, CodeChef, or LeetCode ratings (leave blank if unused — JobPilot never invents ratings).
+                  </p>
+                </div>
+                <div className="grid gap-3 sm:grid-cols-3">
+                  <div>
+                    <Label htmlFor="cf-rating">Codeforces Rating / Handle</Label>
+                    <Input
+                      id="cf-rating"
+                      placeholder="e.g., 1450 or N/A"
+                      value={profile.codingProfiles?.codeforcesRating || ''}
+                      onChange={(e) =>
+                        setProfile({
+                          ...profile,
+                          codingProfiles: { ...profile.codingProfiles, codeforcesRating: e.target.value },
+                        })
+                      }
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="cc-rating">CodeChef Rating / Stars</Label>
+                    <Input
+                      id="cc-rating"
+                      placeholder="e.g., 1680 (3*)"
+                      value={profile.codingProfiles?.codechefRating || ''}
+                      onChange={(e) =>
+                        setProfile({
+                          ...profile,
+                          codingProfiles: { ...profile.codingProfiles, codechefRating: e.target.value },
+                        })
+                      }
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="lc-rating">LeetCode Rating</Label>
+                    <Input
+                      id="lc-rating"
+                      placeholder="e.g., 1750"
+                      value={profile.codingProfiles?.leetcodeRating || ''}
+                      onChange={(e) =>
+                        setProfile({
+                          ...profile,
+                          codingProfiles: { ...profile.codingProfiles, leetcodeRating: e.target.value },
+                        })
+                      }
+                    />
+                  </div>
+                </div>
               </div>
             </div>
             <Button onClick={saveProfile} disabled={saving}>

@@ -57,7 +57,16 @@ function ProtectedRoute({
 
 function ThemedToaster() {
   const { theme } = useTheme();
-  return <Toaster richColors theme={theme} position="top-right" />;
+  return (
+    <Toaster
+      theme={theme}
+      position="bottom-right"
+      toastOptions={{
+        className:
+          'glass-surface !rounded-2xl !border !border-[#536684]/35 dark:!border-[#98A9C4]/35 !text-foreground !shadow-2xl',
+      }}
+    />
+  );
 }
 
 export default function App() {

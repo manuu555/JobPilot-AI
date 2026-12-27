@@ -6,7 +6,7 @@ import type { ApplicationDoc, DailyQuotaDoc } from '../models/types.js';
 export const DEFAULT_TIMEZONE = 'Asia/Kolkata';
 export const DEFAULT_MIN_MATCH_SCORE = 80;
 export const DEFAULT_DAILY_LIMIT = 20;
-export const DEFAULT_DISCOVERY_INTERVAL_MINUTES = 30;
+export const DEFAULT_DISCOVERY_INTERVAL_MINUTES = 120;
 export const SUCCESSFUL_STATUSES = new Set([
   'applied',
   'assessment',

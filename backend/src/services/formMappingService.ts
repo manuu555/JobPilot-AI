@@ -20,7 +20,7 @@ export interface ValidatedFieldMapping {
 }
 
 const SENSITIVE_LEGAL_RX =
-  /\b(gender|race|ethnicity|veteran|disability|hispanic|latino|sexual\s*orientation|pronouns|citizenship|visa|sponsor|criminal|convicted|background\s*check|ssn|pan\s*card|aadhaar|passport|certify|declare|under\s*penalty|non-compete|bond|agree\s*to\s*terms|consent)\b/i;
+  /\b(gender|race|ethnicity|veteran|disability|hispanic|latino|sexual\s*orientation|pronouns|citizenship|visa|sponsor|criminal|convicted|background\s*check|ssn|pan\s*card|aadhaar|passport|certify|declare|under\s*penalty|non-compete|bond|agree\s*to\s*terms|consent|nda|non-disclosure|arbitration|indicate\s+your\s+agreement|by\s+typing\s+your\s+(?:full\s+)?name|electronic\s+signature)\b/i;
 
 function pickOptionFromList(
   desired: string,
@@ -108,7 +108,7 @@ export function deterministicMapField(
   else if (/\b(phone|mobile|contact\s*number|tel|cell)\b/i.test(lbl)) raw = profile.phone || '';
   else if (/\blinkedin\b/i.test(lbl)) raw = profile.linkedinUrl || '';
   else if (/\bgithub\b/i.test(lbl)) raw = profile.githubUrl || '';
-  else if (/\b(portfolio|personal\s*site|personal\s*url|website|blog)\b/i.test(lbl)) raw = profile.portfolioUrl || '';
+  else if (/\b(portfolio|personal\s*site|personal\s*url|website|blog)\b/i.test(lbl)) raw = profile.portfolioUrl || profile.githubUrl || '';
   else if (/\b(current\s*ctc|current\s*salary|present\s*ctc|current\s*compensation)\b/i.test(lbl)) {
     if (profile.currentCtcLpa !== undefined && profile.currentCtcLpa !== null) {
       raw = field.inputType === 'number' ? String(profile.currentCtcLpa) : `${profile.currentCtcLpa} LPA`;
@@ -133,19 +133,33 @@ export function deterministicMapField(
     if (!raw) missingReason = 'Current company not configured in Profile.';
   } else if (/\b(current\s*title|current\s*role|job\s*title)\b/i.test(lbl)) {
     raw = profile.experience?.[0]?.role || profile.headline || '';
-  } else if (/\b(current\s*location|location|where\s*are\s*you\s*located|city\/state)\b/i.test(lbl)) {
+  } else if (/\bhome\s*address|mailing\s*address|street\s*address\b/i.test(lbl)) raw = profile.homeAddress || '';
+  else if (/\b(current\s*location|location|where\s*are\s*you\s*located|city\/state)\b/i.test(lbl)) {
     raw = cityState || profile.city || '';
   } else if (/\b(city|town)\b/i.test(lbl)) raw = profile.city || '';
   else if (/\bstate\b/i.test(lbl)) raw = profile.state || '';
   else if (/\bcountry\b/i.test(lbl)) raw = profile.country || 'India';
-  else if (/\b(college|school|institution)\b/i.test(lbl)) raw = profile.education?.college || '';
-  else if (/\buniversity\b/i.test(lbl)) raw = profile.education?.university || '';
+  else if (/\buniversity\b/i.test(lbl)) raw = profile.education?.university || profile.education?.college || '';
+  else if (/\b(college|school|institution)\b/i.test(lbl)) raw = profile.education?.college || profile.education?.university || '';
   else if (/\b(degree|qualification)\b/i.test(lbl)) raw = profile.education?.degree || '';
   else if (/\b(discipline|major|branch|field\s*of\s*study|specialization)\b/i.test(lbl)) raw = profile.education?.branch || '';
-  else if (/\b(graduation\s*year|grad\s*year|passing\s*year|batch)\b/i.test(lbl)) {
+  else if (/\b(year\s+of\s+graduation|graduation\s*year|grad\s*year|passing\s*year|batch)\b/i.test(lbl)) {
     raw = profile.education?.graduationYear ? String(profile.education.graduationYear) : '';
   } else if (/\b(cgpa|gpa|grade)\b/i.test(lbl)) {
     raw = profile.education?.cgpa !== undefined ? String(profile.education.cgpa) : '';
+  } else if (/\b(achievements?|accomplishments?)\b/i.test(lbl)) {
+    const achParts = [
+      ...(profile.projects || []).slice(0, 2).map((p) => `${p.title}: ${p.description || ''}`.trim()),
+      ...(profile.certifications || []).slice(0, 2),
+      profile.education?.cgpa ? `CGPA ${profile.education.cgpa}` : '',
+    ].filter(Boolean);
+    raw = achParts.join(' | ');
+  } else if (/\bcodeforces\b/i.test(lbl)) {
+    raw = profile.codingProfiles?.codeforcesRating?.trim() || '';
+  } else if (/\bcodechef\b/i.test(lbl)) {
+    raw = profile.codingProfiles?.codechefRating?.trim() || '';
+  } else if (/\bleetcode\b/i.test(lbl)) {
+    raw = profile.codingProfiles?.leetcodeRating?.trim() || '';
   } else if (/\b(skills?|tech\s*stack|technologies|programming\s*languages?)\b/i.test(lbl)) {
     raw = (profile.technicalSkills || []).join(', ');
   } else if (/\b(internship|experience\s*summary|work\s*experience|describe\s*your\s*experience)\b/i.test(lbl)) {
@@ -173,7 +187,21 @@ export function deterministicMapField(
         reason: missingReason || (job ? `No verified option found for "${field.label}" (${job.company}).` : 'No verified option match.'),
       };
     }
-    const matchedOpt = pickOptionFromList(raw, field.options);
+    const matchedOpt =
+      pickOptionFromList(raw, field.options) ||
+      (/\b(degree|qualification)\b/i.test(lbl) && /\b(b\.?tech|b\.?e\.?|bachelor)\b/i.test(raw)
+        ? field.options?.find((o) => /\bbachelor/i.test(o.label)) || null
+        : null) ||
+      (/\b(discipline|major|branch|field\s*of\s*study|specialization)\b/i.test(lbl) && /\b(cse|computer\s*science|computer\s*eng)\b/i.test(raw)
+        ? field.options?.find((o) => /^computer\s*science$/i.test(o.label.trim())) ||
+          field.options?.find((o) => /\bcomputer\s*science\b/i.test(o.label)) ||
+          null
+        : null) ||
+      (/\b(heard\s*about|how\s*did\s*you\s*(?:hear|find))\b/i.test(lbl)
+        ? pickOptionFromList('Career Page', field.options) ||
+          pickOptionFromList('Job Board', field.options) ||
+          pickOptionFromList('Other', field.options)
+        : null);
     if (!matchedOpt) {
       return {
         fieldId: field.fieldId,

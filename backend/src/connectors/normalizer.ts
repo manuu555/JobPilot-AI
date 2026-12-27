@@ -133,8 +133,8 @@ function detectExperience(title: string, desc: string, empType: EmploymentType, 
       minYears: min,
     };
   }
-  if (/senior|staff|principal|lead|manager|architect/.test(title.toLowerCase())) {
-    return { level: 'experienced', minYears: 4 };
+  if (/\b(senior|sr\.?|staff|principal|lead|manager|director|vp|vice\s+president|head\s+of|architect|sde[\s-]*(ii|iii|iv|2|3|4)|swe[\s-]*(ii|iii|iv|2|3|4)|engineer[\s-]*(ii|iii|iv|2|3|4)|developer[\s-]*(ii|iii|iv|2|3|4)|scientist[\s-]*(ii|iii|iv|2|3|4)|analyst[\s-]*(ii|iii|iv|2|3|4))\b/i.test(title)) {
+    return { level: 'experienced', minYears: 3 };
   }
   return { level: 'entry-level', minYears: 0, maxYears: 2 };
 }

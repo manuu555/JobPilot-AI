@@ -42,30 +42,51 @@ import type {
 } from '../models/types.js';
 
 /**
- * Extracts ONLY a genuine hiring/recruiting email explicitly listed in a job description.
- * Strictly ignores privacy, legal, accessibility, security, ethics, noreply, and placeholder emails.
+ * Extracts ONLY a genuine direct-apply hiring/recruiting email explicitly listed in a job description.
+ * Inspects surrounding context (±140 chars) and strictly rejects:
+ *  - ADA / disability / reasonable accommodation assistance emails (e.g. "for accommodations contact hr@...")
+ *  - privacy, legal, GDPR, DPO, security, ethics, fraud, press, media, support, billing, noreply emails
  */
 export function extractRecruitingEmail(description: string): string | null {
-  const matches = (description || '').match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g);
-  if (!matches) return null;
-  const blocked =
-    /(noreply|no-reply|donotreply|privacy|legal|dpo|gdpr|accessibility|accommodat|ethics|security|abuse|press|media|example\.|test\.|sentry\.|wixpress)/i;
-  const preferred =
-    /^(careers?|jobs?|hiring|recruit(ing|ment|er)?|talent|hr|people|apply|internships?)@/i;
-  const candidates = matches.filter((e) => !blocked.test(e));
-  return candidates.find((e) => preferred.test(e)) || null;
+  const text = description || '';
+  const emailRx = /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g;
+  const blockedLocalOrDomain =
+    /(noreply|no-reply|donotreply|privacy|legal|dpo|gdpr|accessibility|accommodat|ethics|security|abuse|press|media|support|billing|refund|helpdesk|example\.|test\.|sentry\.|wixpress)/i;
+  const blockedContext =
+    /(accommodat|disabilit|reasonable\s+adjust|assistive|equal\s+opportunity|\beeo\b|privacy|gdpr|data\s+protection|fraud|phishing|scam|suspicious|security\s+concern|report\s+an?\s+issue|whistleblow|ethics\s+hotline|press\s+inquir|media\s+inquir|customer\s+support|unsubscribe|technical\s+difficulty)/i;
+  const preferredLocal =
+    /^(careers?|jobs?|hiring|recruit(ing|ment|er)?|talent|apply|internships?)@/i;
+  const applyContext =
+    /(apply\s+(?:by|via)\s+e-?mail|send\s+(?:your\s+)?(?:resume|cv|application|portfolio)|e-?mail\s+(?:your\s+)?(?:resume|cv|application)|submit\s+(?:your\s+)?(?:resume|cv|application)\s+to|interested\s+candidates?\s+(?:can|may)\s+(?:send|email))/i;
+
+  let m: RegExpExecArray | null;
+  while ((m = emailRx.exec(text)) !== null) {
+    const email = m[0];
+    if (blockedLocalOrDomain.test(email)) continue;
+    const ctxStart = Math.max(0, m.index - 140);
+    const ctxEnd = Math.min(text.length, m.index + email.length + 140);
+    const context = text.slice(ctxStart, ctxEnd);
+    if (blockedContext.test(context)) continue;
+    if (preferredLocal.test(email) || applyContext.test(context)) {
+      return email;
+    }
+  }
+  return null;
 }
 
 export function matchesTargetRole(jobTitle: string, targetRoles: string[]): boolean {
   if (!targetRoles || targetRoles.length === 0) return true;
   const title = jobTitle.toLowerCase();
+  const nonCoreTechNiches = /\b(workday|salesforce|sap|oracle|netsuite|mulesoft|servicenow|dynamics|marketing|finance|payroll|hrbp|recruiter|counsel|legal|sales\s+engineer|account\s+executive|solutions\s+architect|communication\s+designer|graphic\s+designer)\b/i;
+
   for (const rawRole of targetRoles) {
     const role = rawRole.toLowerCase().trim();
     if (!role) continue;
     if (title.includes(role)) return true;
     const words = role.split(/\s+/).filter((w) => w.length >= 2);
     if (words.length >= 2 && words.every((w) => title.includes(w))) return true;
-    if (role.includes('sde') && /\b(software|sde|developer|engineer)\b/.test(title)) return true;
+    if (nonCoreTechNiches.test(title) && !nonCoreTechNiches.test(role)) continue;
+    if (role.includes('sde') && /\b(software\s+engineer|sde[\s-]?1|sde\s+intern|software\s+developer|full[\s-]?stack|backend\s+engineer|frontend\s+engineer)\b/.test(title)) return true;
     if (role.includes('full stack') && /full[\s-]?stack|software engineer/.test(title)) return true;
     if (role.includes('frontend') && /front[\s-]?end|react|ui engineer|web dev/.test(title)) return true;
     if (role.includes('backend') && /back[\s-]?end|node|java|python|api engineer/.test(title)) return true;
@@ -288,6 +309,9 @@ export async function runAutoPilotForUser(
     if (rule.requireEligible !== false && !entry.match.eligible) {
       reasons.push(...entry.match.eligibilityFailures);
     }
+    if (targetRoles.length > 0 && !entry.isTargetRole) {
+      reasons.push(`Role "${entry.job.title}" does not match your configured target roles.`);
+    }
     if (entry.match.score < effectiveMinScore) {
       reasons.push(`Match score ${entry.match.score}% is below minimum threshold ${effectiveMinScore}%.`);
     }
@@ -323,7 +347,26 @@ export async function runAutoPilotForUser(
 
   for (const { job, match } of qualified) {
     const existingApp = existingAppByJobId.get(job._id);
-    if (appliedJobIds.has(job._id) || (existingApp && existingApp.status === 'pending_review' && !options?.adapter && !options?.jobContextByJobId?.[job._id])) {
+    const hasLiveChannelNow = Boolean(
+      options?.adapter ||
+        (job.sourceType === 'greenhouse' && process.env.GREENHOUSE_API_KEY) ||
+        (extractRecruitingEmail(job.description) && smtpCfg)
+    );
+    const hasHumanBlocker = Boolean(
+      existingApp?.pendingAction &&
+        ['otp_required', 'captcha_required', 'legal_declaration', 'session_expired'].includes(
+          existingApp.pendingAction
+        )
+    );
+    if (
+      appliedJobIds.has(job._id) ||
+      (existingApp &&
+        (['withdrawn', 'rejected'].includes(existingApp.status) ||
+          (['pending_review', 'ready_to_apply'].includes(existingApp.status) &&
+            !hasLiveChannelNow &&
+            !options?.jobContextByJobId?.[job._id]) ||
+          hasHumanBlocker))
+    ) {
       skippedDuplicateCount += 1;
       continue;
     }
@@ -436,19 +479,21 @@ export async function runAutoPilotForUser(
         return { kind: 'paused' as const, reason };
       }
 
-      // 4. Generate strictly truthful cover letter & answers
-      const cover = await generateApplicationAnswer({
-        profile,
-        job,
-        fieldType: 'cover_letter',
-        question: `Cover letter for ${job.title} at ${job.company}`,
-      });
-      const whyHire = await generateApplicationAnswer({
-        profile,
-        job,
-        fieldType: 'why_hire',
-        question: `Why should ${job.company} hire you?`,
-      });
+      // 4. Generate strictly truthful cover letter & answers in parallel (2x faster!)
+      const [cover, whyHire] = await Promise.all([
+        generateApplicationAnswer({
+          profile,
+          job,
+          fieldType: 'cover_letter',
+          question: `Cover letter for ${job.title} at ${job.company}`,
+        }),
+        generateApplicationAnswer({
+          profile,
+          job,
+          fieldType: 'why_hire',
+          question: `Why should ${job.company} hire you?`,
+        }),
+      ]);
 
       const recruitingEmail = extractRecruitingEmail(job.description);
 

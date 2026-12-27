@@ -6,7 +6,7 @@ export function Progress({ value, className }: { value: number; className?: stri
   return (
     <div className={cn('h-2.5 w-full overflow-hidden rounded-full border border-border/70 bg-secondary/75', className)}>
       <div
-        className="h-full rounded-full bg-primary transition-all duration-300"
+        className="h-full rounded-full bg-gradient-to-r from-[#2E62DF] via-[#4B82FF] to-[#8FB3FF] transition-all duration-300"
         style={{ width: `${clamped}%` }}
       />
     </div>
@@ -30,7 +30,7 @@ export function EmptyState({
 }) {
   return (
     <div className="glass-card-3d flex flex-col items-center justify-center rounded-[24px] border border-dashed border-border px-6 py-12 text-center">
-      <div className="glass-pill mb-3 flex h-12 w-12 items-center justify-center rounded-2xl text-primary">
+      <div className="glass-icon-orb mb-3 h-12 w-12">
         {icon}
       </div>
       <h3 className="text-sm font-semibold text-foreground">{title}</h3>

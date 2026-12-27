@@ -5,7 +5,7 @@ export function Card({ className, ...props }: React.HTMLAttributes<HTMLDivElemen
   return (
     <div
       className={cn(
-        'glass-card-3d rounded-[24px] text-card-foreground',
+        'glass-card-3d relative overflow-hidden rounded-[24px] text-card-foreground before:pointer-events-none before:absolute before:inset-x-8 before:top-0 before:h-px before:bg-gradient-to-r before:from-transparent before:via-[#DCE3EF]/60 before:to-transparent',
         className
       )}
       {...props}

@@ -3,6 +3,8 @@ import request from 'supertest';
 import { db } from '../db/database.js';
 import { createApp } from '../app.js';
 import { mapFormFieldsWithAi } from '../services/aiClient.js';
+import { deterministicMapField } from '../services/formMappingService.js';
+import { resolveDirectBrowserValue } from '../services/browserApplyService.js';
 import { getIstDateKey } from '../services/quotaService.js';
 import type { ApplicationDoc, CandidateProfileDoc, DailyQuotaDoc } from '../models/types.js';
 
@@ -287,5 +289,245 @@ describe('Gemini Structured Form Mapping & Multi-ATS Final Submit Guard', () => 
       .set('Authorization', `Bearer ${token}`);
     expect(blockedQuota.body.allowed).toBe(false);
     expect(blockedQuota.body.quotaReached).toBe(true);
+  });
+
+  it('resolves Stripe, Coinbase & Rubrik non-sensitive browser fields while refusing NDA signatures & arbitration waivers', async () => {
+    const { userId } = await makeCandidate(true);
+    await db.updateOne<CandidateProfileDoc>('candidate_profiles', { userId }, {
+      homeAddress: '12 MG Road, Bangalore',
+      eeoPreferences: {
+        gender: 'Male',
+      },
+      workDeclarations: {
+        governmentProcurementHistory: 'No',
+        hasEmploymentRestrictions: 'No',
+        authorizedToWorkInIndia: 'Yes',
+        requiresVisaSponsorship: 'No',
+      },
+      checkboxConsents: {
+        privacyPolicyConsent: true,
+        confidentialInfoConsent: true,
+        gdprDemographicConsent: false,
+      },
+    });
+    const profile = (await db.findOne<CandidateProfileDoc>('candidate_profiles', { userId }))!;
+
+    // Stripe sponsorship wording ("require Stripe to sponsor you"), work authorization, degree/discipline & Rubrik EEO/graduation
+    expect(
+      resolveDirectBrowserValue(
+        {
+          label: 'Will you require Stripe to sponsor you for a work permit now or in the future for the location(s) you selected?*',
+          kind: 'select',
+          isCombobox: true,
+          options: [
+            { value: 'Yes', label: 'Yes' },
+            { value: 'No', label: 'No' },
+          ],
+        },
+        profile,
+        'Stripe'
+      )
+    ).toBe('No');
+    expect(
+      resolveDirectBrowserValue(
+        {
+          label: 'Are you authorized to work in the location(s) you selected in your previous response?*',
+          kind: 'select',
+          isCombobox: true,
+          options: [
+            { value: 'Yes', label: 'Yes' },
+            { value: 'No', label: 'No' },
+          ],
+        },
+        profile,
+        'Stripe'
+      )
+    ).toBe('Yes');
+    expect(
+      resolveDirectBrowserValue(
+        { label: 'Year of graduation*', kind: 'input' },
+        profile,
+        'Rubrik'
+      )
+    ).toBe('2027');
+    expect(
+      resolveDirectBrowserValue(
+        {
+          label: 'What do you identify as?*',
+          kind: 'select',
+          isCombobox: true,
+          options: [
+            { value: 'Male', label: 'Male' },
+            { value: 'Female', label: 'Female' },
+          ],
+        },
+        profile,
+        'Rubrik'
+      )
+    ).toBe('Male');
+    expect(
+      resolveDirectBrowserValue(
+        {
+          elId: 'degree--0',
+          label: 'Degree*',
+          kind: 'select',
+          isCombobox: true,
+          options: [
+            { value: "Associate's Degree", label: "Associate's Degree" },
+            { value: "Bachelor's Degree", label: "Bachelor's Degree" },
+          ],
+        },
+        profile,
+        'Stripe'
+      )
+    ).toBe("Bachelor's Degree");
+    expect(
+      resolveDirectBrowserValue(
+        {
+          elId: 'discipline--0',
+          label: 'Discipline*',
+          kind: 'select',
+          isCombobox: true,
+          options: [
+            { value: 'Accounting', label: 'Accounting' },
+            { value: 'Computer Science', label: 'Computer Science' },
+          ],
+        },
+        profile,
+        'Stripe'
+      )
+    ).toBe('Computer Science');
+
+    // Stripe current/previous employer & job title + residence country
+    expect(
+      resolveDirectBrowserValue(
+        { label: 'Who is your current or previous employer?*', kind: 'input' },
+        profile,
+        'Stripe'
+      )
+    ).toBe('CloudIntern Labs');
+    expect(
+      resolveDirectBrowserValue(
+        { label: 'What is your current or previous job title?*', kind: 'input' },
+        profile,
+        'Stripe'
+      )
+    ).toBe('SDE Intern');
+    expect(
+      resolveDirectBrowserValue(
+        { label: 'What is your current job title?*', kind: 'input' },
+        profile,
+        'Rubrik'
+      )
+    ).toBe('SDE Intern');
+    expect(
+      resolveDirectBrowserValue(
+        { label: 'Please select the country where you currently reside. *', kind: 'select', isCombobox: true },
+        profile,
+        'Stripe'
+      )
+    ).toBe('India');
+
+    // Never employed by Stripe
+    expect(
+      resolveDirectBrowserValue(
+        {
+          label: 'Have you ever been employed by Stripe or a Stripe affiliate?*',
+          kind: 'select',
+          isCombobox: true,
+          options: [
+            { value: 'Yes', label: 'Yes' },
+            { value: 'No', label: 'No' },
+          ],
+        },
+        profile,
+        'Stripe'
+      )
+    ).toBe('No');
+
+    // Coinbase past 5 years gov official maps to "No, I am not..."
+    expect(
+      resolveDirectBrowserValue(
+        {
+          label: 'Are you a current government official or were you a government official in the last five years?*',
+          kind: 'select',
+          isCombobox: true,
+          options: [
+            { value: 'No, I am not a current or former Government Official', label: 'No, I am not a current or former Government Official' },
+            { value: 'Yes, I am a current Government Official', label: 'Yes, I am a current Government Official' },
+          ],
+        },
+        profile,
+        'Coinbase'
+      )
+    ).toBe('No, I am not a current or former Government Official');
+
+    // Legal name text allowed; NDA agreement signature & US Arbitration Agreement MUST return null (never auto-signed!)
+    expect(
+      resolveDirectBrowserValue(
+        { label: 'What is your Legal Name?*', kind: 'input' },
+        profile,
+        'Rubrik'
+      )
+    ).toBe('Priya Nair');
+    expect(
+      resolveDirectBrowserValue(
+        {
+          label: 'Please Review the NDA and indicate your agreement by typing your full name below*',
+          kind: 'input',
+        },
+        profile,
+        'Rubrik'
+      )
+    ).toBeNull();
+    expect(
+      deterministicMapField(
+        {
+          fieldId: 'nda_sig',
+          label: 'Please Review the NDA and indicate your agreement by typing your full name below*',
+          kind: 'input',
+        },
+        profile,
+        { company: 'Rubrik', title: 'Software Engineer' }
+      ).skip
+    ).toBe(true);
+
+    // Unconfigured competitive coding ratings stay blank; explicit configured ratings fill cleanly
+    expect(
+      resolveDirectBrowserValue({ label: 'Codeforces Rating*', kind: 'input' }, profile, 'Rubrik')
+    ).toBeNull();
+    const ratedProfile: CandidateProfileDoc = {
+      ...profile,
+      codingProfiles: {
+        codeforcesRating: '1420',
+        codechefRating: '1690 (3*)',
+        leetcodeRating: '1810',
+      },
+    };
+    expect(
+      resolveDirectBrowserValue({ label: 'Codeforces Rating*', kind: 'input' }, ratedProfile, 'Rubrik')
+    ).toBe('1420');
+    expect(
+      resolveDirectBrowserValue({ label: 'Codechef Rating*', kind: 'input' }, ratedProfile, 'Rubrik')
+    ).toBe('1690 (3*)');
+    expect(
+      deterministicMapField(
+        { fieldId: 'cf', label: 'Codeforces Rating*', kind: 'input' },
+        ratedProfile,
+        { company: 'Rubrik', title: 'Intern' }
+      ).value
+    ).toBe('1420');
+    expect(
+      resolveDirectBrowserValue(
+        {
+          label: 'Please confirm receipt of the above linked Global Data Privacy Notice and US Arbitration Agreement.*',
+          kind: 'select',
+          isCombobox: true,
+          options: [{ value: 'Confirmed', label: 'Confirmed' }],
+        },
+        profile,
+        'Coinbase'
+      )
+    ).toBeNull();
   });
 });

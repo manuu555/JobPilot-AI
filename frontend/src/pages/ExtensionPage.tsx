@@ -24,7 +24,7 @@ export default function ExtensionPage() {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
-            <Puzzle className="h-6 w-6 text-primary" /> Chrome Extension v2.0 (Auto-Fill &amp; Attach)
+            <Puzzle className="h-6 w-6 text-primary" /> Chrome Extension v2.1 (Auto-Apply Queue)
           </h1>
           <p className="text-sm text-muted-foreground">
             Automatically fills inputs, cover letters, dropdowns, attaches your resume PDF/DOCX, and syncs real confirmations back to JobPilot AI.
@@ -80,7 +80,7 @@ export default function ExtensionPage() {
             <li>Toggle <strong>Developer mode</strong> ON (top right).</li>
             <li>Click <strong>Load unpacked</strong> and select the <code>browser-extension/</code> folder.</li>
             <li>Click the extension icon → <strong>Configure API &amp; Token →</strong>, paste the API URL &amp; Session Token below, keep <strong>Auto-Fill &amp; Attach Resume on Page Load</strong> checked, and click <strong>Save Connection</strong>.</li>
-            <li>Go to <strong>Applications → Submit on Site</strong> — watch every field + your resume populate automatically!</li>
+            <li>Click the extension icon → toggle <strong>Permitted Auto-Submit (Opt-In)</strong> ON, and click <strong>Start Auto-Apply Queue</strong> — it opens your prepared jobs one-by-one, fills fields + exact Gemini resume answers, attaches your PDF, submits when blocker-free, and auto-advances on confirmation!</li>
           </ol>
 
           <div className="flex flex-wrap items-center gap-2 pt-2">
@@ -101,6 +101,7 @@ export default function ExtensionPage() {
         <CardContent className="flex flex-wrap gap-1.5 text-xs">
           {[
             'job-boards.greenhouse.io',
+            'job-boards.eu.greenhouse.io',
             'boards.greenhouse.io',
             'jobs.lever.co',
             'jobs.ashbyhq.com',
@@ -110,6 +111,10 @@ export default function ExtensionPage() {
             'okta.com',
             'databricks.com',
             'rubrik.com',
+            'gitlab.com',
+            'razorpay.com',
+            'jobs.zscaler.com',
+            'careers.twilio.com',
             'jobs.elastic.co',
             'careers.airbnb.com',
             'coinbase.com',
