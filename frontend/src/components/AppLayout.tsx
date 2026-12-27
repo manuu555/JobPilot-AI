@@ -206,13 +206,6 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
             >
               <Menu className="h-5 w-5" />
             </button>
-<<<<<<< Updated upstream
-            <div className="hidden items-center gap-2 sm:flex">
-              <span className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-                <span className="h-2 w-2 rounded-full bg-emerald-500 dark:bg-emerald-400" />
-                Career workspace
-              </span>
-=======
             <div className="hidden items-center gap-2 sm:flex min-w-0">
               {browserTelemetry?.session?.running ? (
                 <div className="flex items-center gap-2">
@@ -251,7 +244,6 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                   )}
                 </Link>
               )}
->>>>>>> Stashed changes
               {user?.role === 'admin' && <Badge variant="default">Admin</Badge>}
             </div>
           </div>

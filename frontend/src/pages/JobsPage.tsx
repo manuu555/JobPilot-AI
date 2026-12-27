@@ -154,13 +154,6 @@ export default function JobsPage() {
   return (
     <div className="space-y-6">
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-<<<<<<< Updated upstream
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Explore jobs</h1>
-          <p className="text-sm text-muted-foreground">
-            Search openings by role, skill and location. Review the source and match details before applying.
-          </p>
-=======
         <div className="flex items-start gap-3.5">
           <JobsIcon className="mt-0.5 h-11 w-11" />
           <div>
@@ -169,7 +162,6 @@ export default function JobsPage() {
               India-only verified openings directly from official company career APIs (Razorpay, Meesho, CRED, Zeta, MongoDB, Stripe, Okta, Zscaler, Databricks, Twilio, GitLab & more) with real company logos.
             </p>
           </div>
->>>>>>> Stashed changes
         </div>
         <Button onClick={handleSyncLive} disabled={syncingLive}>
           <RefreshCw className={`h-4 w-4 ${syncingLive ? 'animate-spin' : ''}`} />

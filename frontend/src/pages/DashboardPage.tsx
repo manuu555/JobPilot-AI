@@ -44,10 +44,8 @@ interface DashboardData {
 }
 
 export default function DashboardPage() {
-<<<<<<< Updated upstream
   const { user } = useAuth();
   const recentViewed = readRecentJobs(user?.id || '');
-=======
   const navigate = useNavigate();
   const qc = useQueryClient();
   const [launchingChrome, setLaunchingChrome] = useState(false);
@@ -98,8 +96,6 @@ export default function DashboardPage() {
       setLaunchingChrome(false);
     }
   };
-
->>>>>>> Stashed changes
   const { data, isLoading } = useQuery({
     queryKey: ['dashboard'],
     queryFn: () => api.get<DashboardData>('/dashboard'),
@@ -133,13 +129,6 @@ export default function DashboardPage() {
     <div className="space-y-6">
       {/* Header */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-<<<<<<< Updated upstream
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Career overview</h1>
-          <p className="text-sm text-muted-foreground">
-            Live India job openings, eligibility matches, and submitted application status.
-          </p>
-=======
         <div className="flex items-center gap-3.5">
           <OverviewIcon className="h-11 w-11" />
           <div>
@@ -148,7 +137,6 @@ export default function DashboardPage() {
               Live India job openings, eligibility matches, and submitted application status.
             </p>
           </div>
->>>>>>> Stashed changes
         </div>
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" size="sm" asChild>
