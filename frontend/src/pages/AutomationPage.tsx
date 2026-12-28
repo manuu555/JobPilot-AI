@@ -59,6 +59,7 @@ export default function AutomationPage() {
   const [togglingPause, setTogglingPause] = useState(false);
   const [showAdvanced, setShowAdvanced] = useState(true);
   const [showRejected, setShowRejected] = useState(false);
+  const [showSetupDetails, setShowSetupDetails] = useState(false);
   const [lastRun, setLastRun] = useState<any>(null);
   const [browserSession, setBrowserSession] = useState<any>(null);
   const [launchingBrowser, setLaunchingBrowser] = useState(false);
@@ -316,7 +317,7 @@ export default function AutomationPage() {
               </Badge>
             </div>
             <p className="text-sm text-muted-foreground mt-0.5">
-              Schedule: {intervalLabel} · ≥{status?.minMatchScore ?? rule.minMatchScore ?? 80}% match · max {status?.dailyApplicationLimit ?? rule.dailyApplicationLimit ?? 20} successful/day ({status?.timezone || 'Asia/Kolkata'}).
+              {intervalLabel} · ≥{status?.minMatchScore ?? rule.minMatchScore ?? 80}% match · Max {status?.dailyApplicationLimit ?? rule.dailyApplicationLimit ?? 20}/day (IST)
             </p>
           </div>
         </div>
@@ -347,17 +348,17 @@ export default function AutomationPage() {
         </div>
       </div>
 
-      {/* Built-in Chrome Browser Auto-Apply (NO extension install needed!) */}
-      <Card className="border-emerald-500/35">
-        <CardHeader className="pb-3">
+      {/* Built-in Chrome Browser Auto-Apply */}
+      <Card>
+        <CardHeader className="pb-4">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <CardTitle className="flex items-center gap-2 text-base">
                 <Zap className="h-4 w-4 text-primary" />
-                Direct App Auto-Apply (Opens Real Chrome — No Extension Needed)
+                Chrome Auto-Apply
               </CardTitle>
               <CardDescription className="mt-1 text-xs">
-                JobPilot itself opens your installed Google Chrome, fills every form field using Live Gemini + your exact verified resume text, attaches your approved PDF, pauses with the tab open on OTP/CAPTCHA/legal checkboxes, and marks Applied only after real employer confirmation.
+                Auto-fills forms, attaches resume, and pauses on OTP or CAPTCHA.
               </CardDescription>
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -367,7 +368,7 @@ export default function AutomationPage() {
                   checked={browserAutoSubmit}
                   onChange={(e) => setBrowserAutoSubmit(e.target.checked)}
                 />
-                Auto-submit blocker-free forms
+                Auto-submit
               </label>
               {browserSession?.running ? (
                 <div className="flex items-center gap-2">
@@ -395,21 +396,24 @@ export default function AutomationPage() {
             !profileSummary.workDeclarations?.governmentProcurementHistory ||
             !profileSummary.homeAddress) && (
             <CardContent className="border-t border-border/70 py-3">
-              <div className="glass-pill flex flex-wrap items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs">
-                <span className="text-muted-foreground">
-                  <strong className="text-foreground">Action needed once:</strong> Some optional fields are still blank in My Profile (
+              <div className="glass-pill flex flex-wrap items-center justify-between gap-2 rounded-2xl px-3.5 py-2.5 text-xs">
+                <div className="flex flex-wrap items-center gap-1.5 text-muted-foreground">
+                  <span className="font-medium text-foreground">Missing profile:</span>
                   {[
-                    !profileSummary.homeAddress && 'Home Address',
+                    !profileSummary.homeAddress && 'Address',
                     !profileSummary.workDeclarations?.governmentProcurementHistory && 'Gov. Procurement',
                     !profileSummary.workDeclarations?.hasEmploymentRestrictions && 'Employment Agreements',
                     (!profileSummary.eeoPreferences?.gender || !profileSummary.eeoPreferences?.hispanicLatino || !profileSummary.eeoPreferences?.veteranStatus) && 'EEO',
                   ]
                     .filter(Boolean)
-                    .join(', ')}
-                  ), so JobPilot leaves them empty.
-                </span>
+                    .map((item) => (
+                      <Badge key={String(item)} variant="secondary" className="text-[10px]">
+                        {item}
+                      </Badge>
+                    ))}
+                </div>
                 <Button size="sm" variant="outline" asChild>
-                  <Link to="/profile">Set My Answers Once →</Link>
+                  <Link to="/profile">Complete Profile →</Link>
                 </Button>
               </div>
             </CardContent>
@@ -478,29 +482,29 @@ export default function AutomationPage() {
                           it.status === 'applied'
                             ? 'success'
                             : it.status === 'failed'
-                            ? 'danger'
-                            : it.status.startsWith('paused_') || it.status === 'ready_open'
-                            ? 'warning'
-                            : 'secondary'
+                              ? 'danger'
+                              : it.status.startsWith('paused_') || it.status === 'ready_open'
+                                ? 'warning'
+                                : 'secondary'
                         }
                       >
                         {it.status === 'applied'
                           ? `Applied (${it.confirmationId})`
                           : it.status === 'paused_captcha'
-                          ? 'CAPTCHA Open'
-                          : it.status === 'paused_otp'
-                          ? 'OTP Open'
-                          : it.status === 'paused_legal'
-                          ? 'Legal Checkbox'
-                          : it.status === 'paused_login'
-                          ? 'Login Open'
-                          : it.status === 'paused_review'
-                          ? 'Needs Input'
-                          : it.status === 'ready_open'
-                          ? 'Ready in Chrome'
-                          : it.status === 'closed_listing'
-                          ? 'Closed / Expired'
-                          : it.status}
+                            ? 'CAPTCHA Open'
+                            : it.status === 'paused_otp'
+                              ? 'OTP Open'
+                              : it.status === 'paused_legal'
+                                ? 'Legal Checkbox'
+                                : it.status === 'paused_login'
+                                  ? 'Login Open'
+                                  : it.status === 'paused_review'
+                                    ? 'Needs Input'
+                                    : it.status === 'ready_open'
+                                      ? 'Ready in Chrome'
+                                      : it.status === 'closed_listing'
+                                        ? 'Closed / Expired'
+                                        : it.status}
                       </Badge>
                     </div>
                   </div>
@@ -508,7 +512,7 @@ export default function AutomationPage() {
               </div>
             )}
             {browserSession.logs?.length > 0 && (
-              <div className="max-h-32 overflow-y-auto rounded-xl border border-border/60 bg-black/30 p-2.5 font-mono text-[11px] text-emerald-200 space-y-0.5">
+              <div className="glass-pill max-h-32 overflow-y-auto rounded-2xl p-3 font-mono text-[11px] text-slate-800 space-y-0.5">
                 {browserSession.logs.slice(-10).map((line: string, idx: number) => (
                   <p key={idx}>{line}</p>
                 ))}
@@ -518,26 +522,37 @@ export default function AutomationPage() {
         )}
       </Card>
 
-      {/* Honest Live Status Diagnostics — explains EXACTLY why applications are/aren't auto-sending */}
+      {/* Collapsible Setup Checklist */}
       {status?.blockingReasons?.length > 0 && (
-        <div className="glass-panel rounded-[22px] border border-amber-500/35 p-4 text-xs space-y-1.5">
-          <p className="font-semibold text-amber-800 dark:text-amber-300 flex items-center gap-1.5">
-            <AlertTriangle className="h-4 w-4 shrink-0" />
-            Current Auto-Send Status (What Needs Setup for Full Automation):
-          </p>
-          <ul className="list-disc pl-5 space-y-1 text-muted-foreground">
-            {status.blockingReasons.map((reason: string, idx: number) => (
-              <li key={idx}>{reason}</li>
-            ))}
-          </ul>
-          <div className="flex flex-wrap gap-2 pt-1">
-            <Button size="sm" variant="outline" asChild>
-              <Link to="/extension">Open Chrome Extension Setup</Link>
-            </Button>
-            <Button size="sm" variant="outline" asChild>
-              <Link to="/applications">Open Prepared Applications Queue</Link>
-            </Button>
+        <div className="glass-panel rounded-[22px] px-4 py-3 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={() => setShowSetupDetails((v) => !v)}
+              className="inline-flex items-center gap-2 font-medium text-amber-700 dark:text-amber-300"
+            >
+              <AlertTriangle className="h-4 w-4 shrink-0" />
+              <span>Setup Checklist ({status.blockingReasons.length} items)</span>
+              <span className="glass-pill inline-flex h-6 w-6 items-center justify-center rounded-full">
+                <ChevronDown className={`h-3.5 w-3.5 transition-transform duration-200 ${showSetupDetails ? 'rotate-180 text-primary' : ''}`} />
+              </span>
+            </button>
+            <div className="flex flex-wrap gap-2">
+              <Button size="sm" variant="ghost" asChild>
+                <Link to="/extension">Extension Setup</Link>
+              </Button>
+              <Button size="sm" variant="outline" asChild>
+                <Link to="/applications">Prepared Queue</Link>
+              </Button>
+            </div>
           </div>
+          {showSetupDetails && (
+            <ul className="mt-2.5 list-disc space-y-1 border-t border-border/60 pl-5 pt-2.5 text-muted-foreground">
+              {status.blockingReasons.map((reason: string, idx: number) => (
+                <li key={idx}>{reason}</li>
+              ))}
+            </ul>
+          )}
         </div>
       )}
 
@@ -559,43 +574,41 @@ export default function AutomationPage() {
 
           <div className="glass-card-3d rounded-2xl p-4">
             <div className="flex items-center justify-between text-xs text-muted-foreground">
-              <span>Discovered / Eligible / Rejected</span>
+              <span>Jobs Pipeline</span>
               <Target className="h-4 w-4 text-primary" />
             </div>
             <p className="mt-1.5 text-xl font-bold text-foreground">
-              {status.jobsDiscovered ?? 0} <span className="text-xs font-normal text-muted-foreground">({status.jobsDiscoveredToday ?? 0} today)</span>
+              {status.jobsDiscovered ?? 0}
             </p>
             <p className="mt-1 text-[11px] text-muted-foreground">
-              <strong className="text-emerald-700 dark:text-emerald-300">{status.eligibleJobsCount ?? 0}</strong> eligible (≥{status.minMatchScore ?? 80}%) ·{' '}
-              <strong className="text-amber-700 dark:text-amber-300">{status.rejectedJobsCount ?? 0}</strong> rejected
+              <strong className="text-emerald-700">{status.eligibleJobsCount ?? 0}</strong> eligible ·{' '}
+              <strong className="text-amber-700">{status.rejectedJobsCount ?? 0}</strong> filtered
             </p>
           </div>
 
           <div className="glass-card-3d rounded-2xl p-4">
             <div className="flex items-center justify-between text-xs text-muted-foreground">
-              <span>Human Verification Queue</span>
+              <span>Review Queue</span>
               <AlertTriangle className="h-4 w-4 text-primary" />
             </div>
             <p className="mt-1.5 text-xl font-bold text-foreground">
               {status.totalConfirmedApplied ?? 0} <span className="text-xs font-normal text-muted-foreground">applied</span>
             </p>
             <p className="mt-1 text-[11px] text-muted-foreground">
-              OTP <strong>{status.awaitingOtpCount ?? 0}</strong> · CAPTCHA <strong>{status.awaitingCaptchaCount ?? 0}</strong> · Review <strong>{status.awaitingManualReviewCount ?? status.totalAutoPrepared ?? 0}</strong> ·{' '}
-              <strong className="text-rose-700 dark:text-rose-300">{status.totalFailedSubmissions ?? 0}</strong> failed
+              OTP <strong>{status.awaitingOtpCount ?? 0}</strong> · Review <strong>{status.awaitingManualReviewCount ?? status.totalAutoPrepared ?? 0}</strong> · Failed <strong>{status.totalFailedSubmissions ?? 0}</strong>
             </p>
           </div>
 
           <div className="glass-card-3d rounded-2xl p-4">
             <div className="flex items-center justify-between text-xs text-muted-foreground">
-              <span>Discovery Schedule</span>
+              <span>Auto-Sync</span>
               <Clock className="h-4 w-4 text-primary" />
             </div>
             <p className="mt-1.5 text-sm font-semibold text-foreground">
               {intervalLabel}
             </p>
             <p className="mt-1 text-[11px] text-muted-foreground">
-              Last: {status.lastDiscoveryAt ? new Date(status.lastDiscoveryAt).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata' }) : 'Ready'} · Next:{' '}
-              {status.nextScheduledRunAt ? new Date(status.nextScheduledRunAt).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata' }) + ' IST' : 'Scheduled'}
+              Next: {status.nextScheduledRunAt ? new Date(status.nextScheduledRunAt).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' }) + ' IST' : 'Scheduled'}
             </p>
           </div>
         </div>
@@ -685,13 +698,10 @@ export default function AutomationPage() {
 
       {/* Target Jobs Picker */}
       <Card>
-        <CardHeader>
+        <CardHeader className="pb-4">
           <CardTitle className="flex items-center gap-2">
-            <Target className="h-5 w-5 text-primary" /> Target Jobs & Locations
+            <Target className="h-5 w-5 text-primary" /> Target Roles & Locations
           </CardTitle>
-          <CardDescription>
-            Choose the exact fresher roles and Indian cities Auto-Apply should prioritize.
-          </CardDescription>
         </CardHeader>
         <CardContent className="space-y-5">
           <div>
@@ -704,9 +714,9 @@ export default function AutomationPage() {
                     key={role}
                     type="button"
                     onClick={() => toggleItem(targetRoles, role, setTargetRoles)}
-                    className={`rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors ${active
-                      ? 'border-primary/60 bg-primary/15 text-primary dark:border-teal-300/60 dark:bg-teal-400/20 dark:text-teal-100'
-                      : 'border-border bg-foreground/5 text-muted-foreground hover:border-primary/40 hover:text-foreground dark:border-white/15 dark:bg-white/5'
+                    className={`rounded-full border px-3.5 py-1.5 text-xs font-medium transition-all ${active
+                      ? 'border-blue-500/45 bg-blue-500/15 text-blue-900 shadow-sm'
+                      : 'glass-pill text-muted-foreground hover:border-blue-400/50 hover:text-foreground'
                       }`}
                   >
                     {active ? '✓ ' : ''}{role}
@@ -726,9 +736,9 @@ export default function AutomationPage() {
                     key={city}
                     type="button"
                     onClick={() => toggleItem(preferredCities, city, setPreferredCities)}
-                    className={`rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors ${active
-                      ? 'border-primary/60 bg-primary/15 text-primary dark:border-teal-300/60 dark:bg-teal-400/20 dark:text-teal-100'
-                      : 'border-border bg-foreground/5 text-muted-foreground hover:border-primary/40 hover:text-foreground dark:border-white/15 dark:bg-white/5'
+                    className={`rounded-full border px-3.5 py-1.5 text-xs font-medium transition-all ${active
+                      ? 'border-blue-500/45 bg-blue-500/15 text-blue-900 shadow-sm'
+                      : 'glass-pill text-muted-foreground hover:border-blue-400/50 hover:text-foreground'
                       }`}
                   >
                     {active ? '✓ ' : ''}{city}
@@ -742,6 +752,7 @@ export default function AutomationPage() {
             <div className="space-y-1.5">
               <Label>Search &amp; Auto-Apply Interval</Label>
               <Select
+                icon={<Clock className="h-4 w-4" />}
                 value={String(rule.discoveryIntervalMinutes || 120)}
                 onChange={(e) => setRule({ ...rule, discoveryIntervalMinutes: Number(e.target.value) })}
               >
@@ -782,7 +793,7 @@ export default function AutomationPage() {
                 onChange={(e) => setRule({ ...rule, enabled: e.target.checked })}
                 className="accent-primary"
               />
-              Enable Smart Auto-Apply mode (runs {intervalLabel.toLowerCase()} · writes answers with Gemini · pauses safely on OTP/CAPTCHA/legal questions)
+              Enable scheduled Smart Auto-Apply
             </label>
             <label className="flex items-center gap-2.5 cursor-pointer">
               <input
@@ -791,7 +802,7 @@ export default function AutomationPage() {
                 checked={rule.requireEligible}
                 onChange={(e) => setRule({ ...rule, requireEligible: e.target.checked })}
               />
-              Enforce mandatory eligibility (degree, graduation batch, experience, location)
+              Enforce batch, degree &amp; experience eligibility
             </label>
             <label className="flex items-center gap-2.5 cursor-pointer">
               <input
@@ -800,7 +811,7 @@ export default function AutomationPage() {
                 checked={rule.autoAttachResume !== false}
                 onChange={(e) => setRule({ ...rule, autoAttachResume: e.target.checked })}
               />
-              Require verified JD-matched approved resume before submitting
+              Auto-attach best matching approved resume
             </label>
             <label className="flex items-center gap-2.5 cursor-pointer">
               <input
@@ -809,7 +820,7 @@ export default function AutomationPage() {
                 checked={rule.pauseOnUnknownQuestions !== false}
                 onChange={(e) => setRule({ ...rule, pauseOnUnknownQuestions: e.target.checked })}
               />
-              Pause for review on unknown, sensitive, or legal declaration questions
+              Pause on unknown, OTP, CAPTCHA or legal questions
             </label>
           </div>
 
@@ -840,12 +851,14 @@ export default function AutomationPage() {
                   Rejected Jobs &amp; Rejection Reasons ({status.rejectedJobsCount ?? status.recentRejected.length})
                 </CardTitle>
                 <CardDescription className="mt-1 text-xs">
-                  Jobs blocked by the ≥{status.minMatchScore ?? 80}% threshold or failed mandatory eligibility checks (degree, batch, experience, location).
+                  Filtered out by match score threshold or mandatory eligibility checks.
                 </CardDescription>
               </div>
-              <ChevronDown
-                className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${showRejected ? 'rotate-180' : ''}`}
-              />
+              <span className="glass-pill inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-muted-foreground">
+                <ChevronDown
+                  className={`h-4 w-4 transition-transform duration-200 ${showRejected ? 'rotate-180 text-primary' : ''}`}
+                />
+              </span>
             </button>
           </CardHeader>
           {showRejected && (
@@ -883,12 +896,14 @@ export default function AutomationPage() {
                 )}
               </CardTitle>
               <CardDescription className="mt-1 text-xs">
-                Not required for company websites — skip this if you use the Chrome Extension. Only open this to auto-send email-only jobs or enable Google Gemini writing.
+                Optional setup for email-direct jobs and custom Gemini keys.
               </CardDescription>
             </div>
-            <ChevronDown
-              className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${showAdvanced ? 'rotate-180' : ''}`}
-            />
+            <span className="glass-pill inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-muted-foreground">
+              <ChevronDown
+                className={`h-4 w-4 transition-transform duration-200 ${showAdvanced ? 'rotate-180 text-primary' : ''}`}
+              />
+            </span>
           </button>
         </CardHeader>
         {showAdvanced && (

@@ -294,7 +294,7 @@ export default function JobDetailPage() {
               <>
                 <div className="grid gap-2 sm:grid-cols-2">
                   {prepData.mappedFields.map((f: any) => (
-                    <div key={f.field} className="flex items-center justify-between rounded-lg border border-border px-3 py-2 text-xs">
+                    <div key={f.field} className="glass-pill flex items-center justify-between rounded-2xl px-3.5 py-2.5 text-xs">
                       <span className="text-muted-foreground">{f.field}</span>
                       <span className={f.valid ? 'font-medium text-foreground truncate max-w-[180px]' : 'text-amber-600'}>
                         {f.value || 'Missing'}
@@ -313,7 +313,7 @@ export default function JobDetailPage() {
                 </div>
 
                 {!job.isDemo && (
-                  <div className="space-y-3 rounded-2xl border border-border bg-foreground/5 dark:bg-white/5 p-3.5">
+                  <div className="glass-pill space-y-3 rounded-2xl p-4">
                     <Label>Real Application Delivery Channel</Label>
                     <div className="flex flex-wrap gap-2">
                       <Button

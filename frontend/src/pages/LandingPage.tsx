@@ -1,9 +1,8 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowRight, Briefcase, CalendarDays, Check, ChevronDown, FileText, MapPin, Moon, Search, Sparkles, Sun, TrendingUp } from 'lucide-react';
+import { ArrowRight, Briefcase, CalendarDays, Check, ChevronDown, FileText, MapPin, Search, Sparkles, TrendingUp } from 'lucide-react';
 import { Logo } from '@/components/Logo';
 import { TiltCard } from '@/components/ui/TiltCard';
-import { useTheme } from '@/context/ThemeContext';
 import { useAuth } from '@/context/AuthContext';
 
 const features = [
@@ -19,7 +18,6 @@ const questions = [
 ];
 
 export default function LandingPage() {
-  const { theme, toggleTheme } = useTheme();
   const { user } = useAuth();
   const navigate = useNavigate();
   const [query, setQuery] = useState('');
@@ -41,9 +39,6 @@ export default function LandingPage() {
             <a href="#faq">FAQs</a>
           </nav>
           <div className="flex items-center gap-2 sm:gap-4">
-            <button className="career-theme" onClick={toggleTheme} aria-label="Toggle color theme">
-              {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
-            </button>
             {user ? <Link className="career-primary" to="/dashboard">Dashboard</Link> : <>
               <Link className="hidden text-sm font-semibold sm:inline" to="/login">Sign in</Link>
               <Link className="career-primary" to="/register">Create account</Link>
@@ -74,24 +69,33 @@ export default function LandingPage() {
             </div>
             <div className="career-preview-stage">
               <div className="career-orbit" aria-hidden="true" />
-              <TiltCard maxTilt={7} className="career-preview" aria-label="Example job match preview">
-              <div className="flex items-center justify-between gap-3 border-b border-current/10 pb-4">
+              <div className="animate-float-3d-alt glass-pill pointer-events-none absolute -top-4 left-4 z-20 hidden items-center gap-2 rounded-full px-3.5 py-1.5 text-[11px] font-semibold text-foreground shadow-lg sm:flex">
+                <span className="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]" />
+                Verified Boards · India
+              </div>
+              <TiltCard
+                maxTilt={11}
+                lift={7}
+                className="career-preview overflow-hidden before:pointer-events-none before:absolute before:inset-x-8 before:top-0 before:h-px before:bg-gradient-to-r before:from-transparent before:via-white/90 dark:before:via-teal-200/45 before:to-transparent"
+                aria-label="Example job match preview"
+              >
+              <div className="flex items-center justify-between gap-3 border-b border-current/10 pb-4" style={{ transform: 'translateZ(18px)' }}>
                 <span className="text-sm font-semibold">Your job workspace</span>
                 <span className="career-preview-tag">Example</span>
               </div>
-              <div className="mt-5 flex items-start gap-3">
+              <div className="mt-5 flex items-start gap-3" style={{ transform: 'translateZ(26px)' }}>
                 <div className="career-icon"><Briefcase size={22} /></div>
                 <div><p className="text-lg font-bold">Graduate Software Engineer</p><p className="career-muted mt-1 flex items-center gap-1.5 text-sm"><MapPin size={15} /> Bengaluru · Hybrid</p></div>
               </div>
-              <div className="career-match mt-6">
+              <div className="career-match mt-6" style={{ transform: 'translateZ(34px)' }}>
                 <div className="flex items-center justify-between gap-2 text-sm font-semibold"><span className="flex items-center gap-2"><TrendingUp size={17} /> Profile match</span><span>84%</span></div>
                 <div className="career-meter"><span /></div>
                 <p className="career-muted mt-3 flex items-center gap-2 text-xs"><Check size={15} /> Example eligibility requirements met</p>
               </div>
-              <div className="mt-5 flex flex-wrap gap-2">
+              <div className="mt-5 flex flex-wrap gap-2" style={{ transform: 'translateZ(22px)' }}>
                 {['Python', 'SQL', 'Git'].map((skill) => <span className="career-chip" key={skill}>{skill}</span>)}
               </div>
-              <div className="career-muted mt-5 flex items-center gap-2 border-t border-current/10 pt-4 text-sm"><CalendarDays size={16} /> Track each application stage</div>
+              <div className="career-muted mt-5 flex items-center gap-2 border-t border-current/10 pt-4 text-sm" style={{ transform: 'translateZ(14px)' }}><CalendarDays size={16} /> Track each application stage</div>
               </TiltCard>
               <div className="career-float-note" aria-hidden="true"><Sparkles size={16} /> Personalized matches</div>
             </div>
@@ -103,7 +107,11 @@ export default function LandingPage() {
           <h2 className="career-heading">A clearer way to manage your search</h2>
           <div className="mt-9 grid gap-5 md:grid-cols-3">
             {features.map(({ icon: Icon, title, description }, index) => (
-              <TiltCard key={title} maxTilt={5} className="career-feature">
+              <TiltCard
+                key={title}
+                maxTilt={5}
+                className="career-feature overflow-hidden before:pointer-events-none before:absolute before:inset-x-8 before:top-0 before:h-px before:bg-gradient-to-r before:from-transparent before:via-white/85 dark:before:via-teal-200/35 before:to-transparent"
+              >
                 <div className="flex items-center justify-between"><div className="career-icon"><Icon size={21} /></div><span className="career-muted text-sm">0{index + 1}</span></div>
                 <h3 className="mt-5 text-xl font-bold">{title}</h3>
                 <p className="career-muted mt-2 leading-relaxed">{description}</p>
@@ -120,7 +128,10 @@ export default function LandingPage() {
               {questions.map(({ question, answer }, index) => (
                 <div className="career-question" key={question}>
                   <button aria-expanded={openQuestion === index} onClick={() => setOpenQuestion(openQuestion === index ? null : index)}>
-                    {question}<ChevronDown size={18} className={openQuestion === index ? 'rotate-180' : ''} />
+                    {question}
+                    <span className="glass-pill inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full">
+                      <ChevronDown size={16} className={`transition-transform duration-200 ${openQuestion === index ? 'rotate-180 text-primary' : ''}`} />
+                    </span>
                   </button>
                   {openQuestion === index && <p className="career-muted pb-5 leading-relaxed">{answer}</p>}
                 </div>

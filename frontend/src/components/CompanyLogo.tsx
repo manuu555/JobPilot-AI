@@ -5,6 +5,7 @@ interface CompanyLogoProps {
   company: string;
   companyLogo?: string;
   companyDomain?: string;
+  isDemo?: boolean;
   size?: 'sm' | 'md' | 'lg';
   className?: string;
 }
@@ -27,12 +28,14 @@ export function CompanyLogo({
   company,
   companyLogo,
   companyDomain,
+  isDemo = false,
   size = 'md',
   className,
 }: CompanyLogoProps) {
   const [idx, setIdx] = useState(0);
 
   const candidates = useMemo(() => {
+    if (isDemo) return [];
     const list: string[] = [];
     if (companyLogo && /^https?:\/\//i.test(companyLogo)) list.push(companyLogo);
     const domain = companyDomain?.trim();
@@ -43,7 +46,7 @@ export function CompanyLogo({
       if (!list.includes(ddgUrl)) list.push(ddgUrl);
     }
     return list;
-  }, [companyLogo, companyDomain]);
+  }, [companyLogo, companyDomain, isDemo]);
 
   const currentSrc = candidates[idx];
 

@@ -611,7 +611,7 @@ export default function ProfilePage() {
           </CardHeader>
           <CardContent className="space-y-4">
             {profile.projects.map((p, idx) => (
-              <div key={idx} className="rounded-lg border border-border p-4 space-y-3">
+              <div key={idx} className="glass-pill rounded-2xl p-4 space-y-3">
                 <div className="grid gap-3 sm:grid-cols-2">
                   <Input
                     placeholder="Project title"

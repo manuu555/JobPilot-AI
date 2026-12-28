@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { Link, NavLink, useNavigate } from 'react-router-dom';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { Bell, ExternalLink, LogOut, Mail, Menu, X, Moon, Sun, Search, Zap } from 'lucide-react';
+import { Bell, ExternalLink, LogOut, Mail, Menu, X, Search, Zap } from 'lucide-react';
 import { Logo } from '@/components/Logo';
 import { CommandPalette } from '@/components/CommandPalette';
 import {
@@ -20,7 +20,6 @@ import {
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { useAuth } from '@/context/AuthContext';
-import { useTheme } from '@/context/ThemeContext';
 import { api } from '@/lib/api';
 import { dispatchDesktopNotifications, type SmartNotificationItem } from '@/lib/desktopNotifications';
 import { cn } from '@/lib/utils';
@@ -40,8 +39,8 @@ const candidateNav = [
 
 export function AppLayout({ children }: { children: React.ReactNode }) {
   const { user, logout } = useAuth();
-  const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
+  const location = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [cmdOpen, setCmdOpen] = useState(false);
 
@@ -139,10 +138,10 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
               onClick={() => setMobileOpen(false)}
               className={({ isActive }) =>
                 cn(
-                  'group flex items-center gap-3 rounded-2xl px-2.5 py-2 text-[13.5px] font-medium transition-all',
+                  'group relative flex items-center gap-3 rounded-2xl px-2.5 py-2 text-[13.5px] font-medium transition-all',
                   isActive
-                    ? 'border border-[#4B82FF]/45 bg-[#4B82FF]/12 text-[#111522] font-semibold shadow-sm dark:border-[#669BFF]/45 dark:bg-[#4B82FF]/18 dark:text-[#FFFFFF]'
-                    : 'border border-transparent text-muted-foreground hover:bg-[#536684]/10 dark:hover:bg-[#303D59]/45 hover:text-foreground'
+                    ? 'glass-pill border-primary/35 bg-primary/14 font-semibold text-foreground shadow-sm dark:border-teal-300/35 dark:bg-teal-400/15 dark:text-white'
+                    : 'border border-transparent text-muted-foreground hover:bg-white/45 dark:hover:bg-white/10 hover:text-foreground'
                 )
               }
             >
@@ -234,7 +233,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                   to="/automation"
                   className="inline-flex items-center gap-2 text-xs font-medium text-muted-foreground hover:text-foreground transition"
                 >
-                  <span className="h-2 w-2 rounded-full bg-[#3366E2] dark:bg-[#669BFF]" />
+                  <span className="h-2 w-2 rounded-full bg-primary shadow-[0_0_8px_hsl(var(--primary)/0.75)]" />
                   <span>India Verified Boards</span>
                   {autopilotTelemetry && (
                     <span className="glass-pill rounded-full px-2 py-0.5 text-[11px] font-semibold text-foreground">
@@ -270,15 +269,6 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
             >
               <Search className="h-4 w-4" />
             </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={toggleTheme}
-              title="Toggle light/dark theme"
-              aria-label="Toggle theme"
-            >
-              {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-            </Button>
             <Button variant="ghost" size="icon" className="relative" asChild>
               <Link to="/notifications" aria-label="Notifications">
                 <Bell className="h-4 w-4" />
@@ -297,7 +287,9 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
         <CommandPalette open={cmdOpen} onOpenChange={setCmdOpen} />
 
         <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-5 pb-24 sm:px-6 lg:px-8 lg:pb-8">
-          {children}
+          <div key={location.pathname} className="page-enter-3d">
+            {children}
+          </div>
         </main>
 
         {/* Responsive Apple Glass Mobile Bottom Navigation */}

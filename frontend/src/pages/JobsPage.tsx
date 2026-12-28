@@ -2,9 +2,9 @@ import React, { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { Search, SlidersHorizontal, AlertCircle, RotateCcw, RefreshCw, BookmarkPlus, X } from 'lucide-react';
+import { ArrowUpDown, Briefcase, GraduationCap, Laptop, MapPin, Search, SlidersHorizontal, AlertCircle, RotateCcw, RefreshCw, BookmarkPlus, X } from 'lucide-react';
 import { api } from '@/lib/api';
-import { Input, Select, Label } from '@/components/ui/input';
+import { Input, Select } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { JobCard } from '@/components/JobCard';
 import { JobsIcon } from '@/components/NavIcons';
@@ -157,9 +157,9 @@ export default function JobsPage() {
         <div className="flex items-start gap-3.5">
           <JobsIcon className="mt-0.5 h-11 w-11" />
           <div>
-            <h1 className="text-2xl font-bold tracking-tight">Discover Live Jobs</h1>
+            <h1 className="text-2xl font-semibold tracking-tight">Discover Live Jobs</h1>
             <p className="text-sm text-muted-foreground">
-              India-only verified openings directly from official company career APIs (Razorpay, Meesho, CRED, Zeta, MongoDB, Stripe, Okta, Zscaler, Databricks, Twilio, GitLab & more) with real company logos.
+              Verified India openings synced from official company career boards.
             </p>
           </div>
         </div>
@@ -232,6 +232,8 @@ export default function JobsPage() {
             }}
           />
           <Select
+            label="Sort Order"
+            icon={<ArrowUpDown className="h-4 w-4" />}
             value={sortBy}
             onChange={(e) => setSortBy(e.target.value as any)}
           >
@@ -241,45 +243,53 @@ export default function JobsPage() {
           </Select>
         </div>
 
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-          <div className="space-y-1">
-            <Label>City</Label>
-            <Select value={city} onChange={(e) => { setCity(e.target.value); setPage(1); }}>
-              {CITIES.map((c) => (
-                <option key={c} value={c}>{c === 'all' ? 'All Indian Cities' : c}</option>
-              ))}
-            </Select>
-          </div>
-          <div className="space-y-1">
-            <Label>Work Mode</Label>
-            <Select value={workMode} onChange={(e) => { setWorkMode(e.target.value); setPage(1); }}>
-              <option value="all">All Modes</option>
-              <option value="remote">Work from Home / Remote</option>
-              <option value="hybrid">Hybrid</option>
-              <option value="onsite">Work from Office</option>
-            </Select>
-          </div>
-          <div className="space-y-1">
-            <Label>Employment Type</Label>
-            <Select value={employmentType} onChange={(e) => { setEmploymentType(e.target.value); setPage(1); }}>
-              <option value="all">All Types</option>
-              <option value="full-time">Full-time</option>
-              <option value="internship">Internship</option>
-              <option value="graduate-trainee">Graduate Trainee</option>
-              <option value="entry-level">Entry Level</option>
-              <option value="apprenticeship">Apprenticeship</option>
-            </Select>
-          </div>
-          <div className="space-y-1">
-            <Label>Graduation Batch</Label>
-            <Select value={graduationYear} onChange={(e) => { setGraduationYear(e.target.value); setPage(1); }}>
-              <option value="">Any Batch</option>
-              {[2025, 2026, 2027, 2028].map((y) => (
-                <option key={y} value={y}>{y} Batch</option>
-              ))}
-            </Select>
-          </div>
-          <div className="flex flex-col justify-end gap-1.5">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+          <Select
+            label="City"
+            icon={<MapPin className="h-4 w-4" />}
+            value={city}
+            onChange={(e) => { setCity(e.target.value); setPage(1); }}
+          >
+            {CITIES.map((c) => (
+              <option key={c} value={c}>{c === 'all' ? 'All Cities' : c}</option>
+            ))}
+          </Select>
+          <Select
+            label="Work Mode"
+            icon={<Laptop className="h-4 w-4" />}
+            value={workMode}
+            onChange={(e) => { setWorkMode(e.target.value); setPage(1); }}
+          >
+            <option value="all">All Modes</option>
+            <option value="remote">Work from Home / Remote</option>
+            <option value="hybrid">Hybrid</option>
+            <option value="onsite">Work from Office</option>
+          </Select>
+          <Select
+            label="Job Type"
+            icon={<Briefcase className="h-4 w-4" />}
+            value={employmentType}
+            onChange={(e) => { setEmploymentType(e.target.value); setPage(1); }}
+          >
+            <option value="all">All Types</option>
+            <option value="full-time">Full-time</option>
+            <option value="internship">Internship</option>
+            <option value="graduate-trainee">Graduate Trainee</option>
+            <option value="entry-level">Entry Level</option>
+            <option value="apprenticeship">Apprenticeship</option>
+          </Select>
+          <Select
+            label="Batch"
+            icon={<GraduationCap className="h-4 w-4" />}
+            value={graduationYear}
+            onChange={(e) => { setGraduationYear(e.target.value); setPage(1); }}
+          >
+            <option value="">Any Batch</option>
+            {[2025, 2026, 2027, 2028].map((y) => (
+              <option key={y} value={y}>{y} Batch</option>
+            ))}
+          </Select>
+          <div className="glass-pill flex flex-col justify-center gap-1.5 rounded-[22px] px-3.5 py-2">
             <label className="flex items-center gap-2 text-xs font-medium cursor-pointer">
               <input
                 type="checkbox"

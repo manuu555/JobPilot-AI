@@ -12,21 +12,18 @@ import {
   GraduationCap,
   LayoutDashboard,
   Mail,
-  Moon,
   Play,
   RefreshCw,
   Search,
   Settings,
   Shield,
   Sparkles,
-  Sun,
   Target,
   User,
   Zap,
 } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
-import { useTheme } from '@/context/ThemeContext';
 import { cn } from '@/lib/utils';
 
 interface CommandItem {
@@ -47,7 +44,6 @@ interface CommandPaletteProps {
 export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
   const navigate = useNavigate();
   const { user } = useAuth();
-  const { theme, toggleTheme } = useTheme();
   const [query, setQuery] = useState('');
   const [activeIdx, setActiveIdx] = useState(0);
 
@@ -102,25 +98,13 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
         },
       },
       {
-        id: 'act-theme',
-        title: theme === 'dark' ? 'Switch to Light Liquid Glass' : 'Switch to Dark Liquid Glass',
-        subtitle: 'Toggle optical dual-theme glass aesthetic across all views',
-        group: 'Quick Actions',
-        keywords: 'theme dark light mode glass appearance',
-        Icon: theme === 'dark' ? Sun : Moon,
-        onSelect: () => {
-          toggleTheme();
-          close();
-        },
-      },
-      {
         id: 'nav-overview',
         title: 'Career Overview',
         subtitle: 'Mission control KPIs, quota progress & top AI matches',
         group: 'Navigation',
         keywords: 'home dashboard overview kpis',
         Icon: LayoutDashboard,
-        onSelect: go('/'),
+        onSelect: go('/dashboard'),
       },
       {
         id: 'nav-jobs',
@@ -246,7 +230,7 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
     }
 
     return base;
-  }, [navigate, theme, toggleTheme, user?.role]);
+  }, [navigate, user?.role]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -297,11 +281,11 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center bg-slate-950/60 px-4 pt-20 backdrop-blur-md"
+      className="fixed inset-0 z-50 flex items-start justify-center bg-slate-950/55 px-4 pt-20 backdrop-blur-md"
       onClick={close}
     >
       <div
-        className="glass-panel w-full max-w-xl overflow-hidden rounded-[26px] border shadow-2xl"
+        className="glass-surface relative w-full max-w-xl overflow-hidden rounded-[28px] border border-white/80 dark:border-white/20 shadow-2xl before:pointer-events-none before:absolute before:inset-x-8 before:top-0 before:h-px before:bg-gradient-to-r before:from-transparent before:via-white/90 dark:before:via-teal-200/40 before:to-transparent"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center gap-3 border-b border-border/60 px-4 py-3.5">

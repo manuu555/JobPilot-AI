@@ -6,6 +6,7 @@ import {
   Chrome,
   ClipboardCheck,
   ExternalLink,
+  Filter,
   MailCheck,
   Play,
   RotateCcw,
@@ -203,18 +204,20 @@ export default function ApplicationsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-        <div className="flex items-start gap-3.5">
-          <AppliedIcon className="mt-0.5 h-11 w-11" />
-          <div>
-            <h1 className="text-2xl font-bold tracking-tight">Applications</h1>
+      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+        <div className="flex items-start gap-3.5 min-w-0">
+          <AppliedIcon className="mt-0.5 h-11 w-11 shrink-0" />
+          <div className="min-w-0">
+            <h1 className="text-2xl font-semibold tracking-tight">Applications</h1>
             <p className="text-sm text-muted-foreground">
-              Track live workflows, complete OTP/CAPTCHA steps, review AI answers, retry failed attempts, and verify confirmations.
+              Track workflows, complete human checks, and verify confirmations.
             </p>
           </div>
         </div>
         <Select
-          className="w-full sm:w-52"
+          label="Application Status"
+          icon={<Filter className="h-4 w-4" />}
+          className="w-full sm:w-60 sm:shrink-0"
           value={STATUSES.includes(statusFilter as any) || statusFilter === 'all' ? statusFilter : 'all'}
           onChange={(e) => setStatusFilter(e.target.value)}
         >
@@ -230,7 +233,7 @@ export default function ApplicationsPage() {
         <div className="glass-panel rounded-[24px] p-4 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground">
-              <Sparkles className="h-3.5 w-3.5 text-primary" /> Live Hiring Funnel &amp; Skill Intelligence
+              <Sparkles className="h-3.5 w-3.5 text-primary" /> Hiring Funnel
             </p>
             <Button size="sm" variant="outline" onClick={handleCleanupIneligible} disabled={cleaning}>
               <Trash2 className="h-3.5 w-3.5" />
@@ -284,10 +287,10 @@ export default function ApplicationsPage() {
               key={f.key}
               type="button"
               onClick={() => setStatusFilter(f.key)}
-              className={`rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors ${
+              className={`rounded-full border px-3.5 py-1.5 text-xs font-medium transition-all ${
                 active
-                  ? 'border-primary/60 bg-primary/15 text-primary dark:border-teal-300/60 dark:bg-teal-400/20 dark:text-teal-100'
-                  : 'border-border bg-foreground/5 text-muted-foreground hover:text-foreground dark:border-white/15 dark:bg-white/5'
+                  ? 'border-blue-500/45 bg-blue-500/15 text-blue-900 shadow-sm'
+                  : 'glass-pill text-muted-foreground hover:text-foreground'
               }`}
             >
               {f.label}
@@ -351,15 +354,15 @@ export default function ApplicationsPage() {
       ) : !data?.applications?.length ? (
         <EmptyState
           icon={<ClipboardCheck className="h-6 w-6" />}
-          title="No applications match this filter"
-          description="Try switching filters or open any job to prepare answers and start tracking."
+          title="No applications here"
+          description="Prepare or apply to a role to start tracking."
           action={<Button asChild><Link to="/jobs">Browse Jobs</Link></Button>}
         />
       ) : (
         <Card>
           <CardContent className="overflow-x-auto p-0">
             <table className="w-full text-left text-sm">
-              <thead className="border-b border-border bg-muted/40 text-xs font-semibold text-muted-foreground">
+              <thead className="border-b border-white/60 bg-white/35 text-xs font-semibold text-muted-foreground">
                 <tr>
                   <th className="px-4 py-3">Role & Company</th>
                   <th className="px-4 py-3">Workflow & Resume</th>
@@ -557,7 +560,7 @@ export default function ApplicationsPage() {
                 <p className="text-xs text-muted-foreground">No saved AI answers for this application yet.</p>
               ) : (
                 reviewAnswers.map((ans) => (
-                  <div key={ans._id} className="space-y-2 rounded-2xl border border-border p-3.5">
+                  <div key={ans._id} className="glass-pill space-y-2 rounded-2xl p-4">
                     <div className="flex items-center justify-between gap-2">
                       <p className="text-xs font-semibold text-foreground">{ans.question}</p>
                       <Badge variant={ans.approved ? 'success' : 'warning'}>

@@ -132,9 +132,9 @@ export default function DashboardPage() {
         <div className="flex items-center gap-3.5">
           <OverviewIcon className="h-11 w-11" />
           <div>
-            <h1 className="text-2xl font-bold tracking-tight">Career Overview</h1>
+            <h1 className="text-2xl font-semibold tracking-tight">Career Overview</h1>
             <p className="text-sm text-muted-foreground">
-              Live India job openings, eligibility matches, and submitted application status.
+              Live India openings, AI eligibility matches, and submitted applications.
             </p>
           </div>
         </div>
@@ -161,9 +161,13 @@ export default function DashboardPage() {
           </CardHeader>
           <CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {recentViewed.map((job) => (
-              <Link key={job.id} to={'/jobs/' + encodeURIComponent(job.id)} className="rounded-xl border border-border p-3 transition-colors hover:bg-secondary">
-                <p className="font-semibold text-foreground">{job.title}</p>
-                <p className="mt-1 text-xs text-muted-foreground">{job.company} · {job.location}</p>
+              <Link
+                key={job.id}
+                to={'/jobs/' + encodeURIComponent(job.id)}
+                className="glass-pill group rounded-2xl p-3.5 transition-all hover:border-primary/45 hover:bg-primary/5 dark:hover:border-teal-300/40"
+              >
+                <p className="truncate font-semibold text-foreground transition-colors group-hover:text-primary">{job.title}</p>
+                <p className="mt-1 truncate text-xs text-muted-foreground">{job.company} · {job.location}</p>
               </Link>
             ))}
           </CardContent>
@@ -190,73 +194,114 @@ export default function DashboardPage() {
           <Link
             key={k.label}
             to={k.to}
-            className="glass-card-3d group relative flex min-h-[112px] flex-col justify-between overflow-hidden rounded-[22px] p-4 before:pointer-events-none before:absolute before:inset-x-5 before:top-0 before:h-px before:bg-gradient-to-r before:from-transparent before:via-[#DCE3EF]/50 before:to-transparent"
+            className="glass-card-3d group relative flex min-h-[118px] flex-col justify-between overflow-hidden rounded-[24px] p-4 before:pointer-events-none before:absolute before:inset-x-6 before:top-0 before:h-px before:bg-gradient-to-r before:from-transparent before:via-white/85 dark:before:via-teal-200/35 before:to-transparent"
           >
-            <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0">
-                <span className="block truncate text-xs font-semibold text-foreground/90">{k.label}</span>
-                <span className="block truncate text-[10px] text-muted-foreground">{k.hint}</span>
+            <div className="flex items-center justify-between gap-2">
+              <span className="truncate text-xs font-medium text-muted-foreground">{k.label}</span>
+              <div className="relative">
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 scale-125 rounded-full bg-primary/25 blur-md opacity-0 transition-opacity duration-200 group-hover:opacity-100"
+                />
+                <k.Icon className="relative z-10 h-9 w-9 shrink-0 transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:scale-110" />
               </div>
-              <k.Icon className="h-9 w-9 shrink-0 transition-transform group-hover:scale-105" />
             </div>
-            <p className="mt-2 text-2xl font-extrabold tracking-tight text-foreground tabular-nums">{k.value}</p>
+            <div className="mt-2 flex items-end justify-between">
+              <p className="text-2xl font-semibold tracking-tight text-foreground tabular-nums">{k.value}</p>
+              <ArrowRight className="h-3.5 w-3.5 text-primary opacity-0 -translate-x-1 transition-all duration-200 group-hover:opacity-100 group-hover:translate-x-0" />
+            </div>
           </Link>
         ))}
       </div>
 
       {/* Smart Auto-Apply Mission Control */}
-      <Card className="border-[#536684]/35 dark:border-[#98A9C4]/30">
-        <CardContent className="pt-5">
-          <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
-            <div className="space-y-1.5 min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#536684]/35 bg-[#303D59]/15 px-2.5 py-0.5 text-[11px] font-semibold text-[#1E263B] dark:border-[#98A9C4]/35 dark:bg-[#536684]/35 dark:text-[#DCE3EF]">
-                  <ShieldCheck className="h-3.5 w-3.5" />
-                  {autopilotStatus?.enabled ? 'Smart Auto-Apply Armed' : 'Smart Auto-Apply Paused'}
-                </span>
-                <span className="text-xs text-muted-foreground">
-                  Match ≥{autopilotStatus?.minMatchScore ?? 80}% · Sync every{' '}
-                  {autopilotStatus?.discoveryIntervalMinutes ?? 120}m · Gemini{' '}
-                  {autopilotStatus?.geminiConfigured ? 'Live' : 'Offline'}
-                </span>
-                {autopilotStatus?.nextScheduledRunAt && (
-                  <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-                    <Clock className="h-3 w-3" />
-                    Next sync{' '}
-                    {new Date(autopilotStatus.nextScheduledRunAt).toLocaleTimeString('en-IN', {
-                      timeZone: 'Asia/Kolkata',
-                      hour: '2-digit',
-                      minute: '2-digit',
-                    })}{' '}
-                    IST
-                  </span>
-                )}
-              </div>
-              <p className="text-sm font-semibold text-foreground">
-                Daily IST Quota: {autopilotStatus?.successfulToday ?? 0} /{' '}
-                {autopilotStatus?.dailyApplicationLimit ?? 20} confirmed submissions today
-                <span className="ml-2 font-normal text-muted-foreground">
-                  ({autopilotStatus?.remainingToday ?? 20} slots remaining)
-                </span>
-              </p>
-              <div className="max-w-md pt-0.5">
-                <Progress
-                  value={Math.min(
+      <Card className="border-primary/25 dark:border-teal-300/25">
+        <CardContent className="pt-5 sm:pt-6">
+          <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-center">
+            <div className="flex items-center gap-4 min-w-0">
+              {/* 3D Orbital Daily Quota Ring */}
+              <div className="relative hidden h-16 w-16 shrink-0 items-center justify-center sm:flex" aria-hidden="true">
+                <svg viewBox="0 0 64 64" className="h-full w-full -rotate-90 drop-shadow-[0_4px_12px_hsl(var(--primary)/0.35)]">
+                  <circle cx="32" cy="32" r="26" fill="none" stroke="currentColor" strokeOpacity="0.14" strokeWidth="5.5" />
+                  <circle
+                    cx="32"
+                    cy="32"
+                    r="26"
+                    fill="none"
+                    stroke="hsl(var(--primary))"
+                    strokeWidth="5.5"
+                    strokeLinecap="round"
+                    strokeDasharray={163.36}
+                    strokeDashoffset={
+                      163.36 *
+                      (1 -
+                        Math.min(
+                          1,
+                          (autopilotStatus?.successfulToday ?? 0) /
+                            Math.max(1, autopilotStatus?.dailyApplicationLimit ?? 20)
+                        ))
+                    }
+                    className="transition-all duration-500"
+                  />
+                </svg>
+                <span className="absolute text-xs font-semibold tabular-nums text-foreground">
+                  {Math.min(
                     100,
                     Math.round(
                       ((autopilotStatus?.successfulToday ?? 0) /
                         Math.max(1, autopilotStatus?.dailyApplicationLimit ?? 20)) *
                         100
                     )
-                  )}
-                />
+                  )}%
+                </span>
               </div>
-              {browserState?.session?.running && (
-                <p className="text-xs font-medium text-emerald-700 dark:text-emerald-300">
-                  ● Live Chrome Queue ({browserState.session.currentIndex}/
-                  {browserState.session.totalJobs}): {browserState.session.currentStep}
+              <div className="space-y-1.5 min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="glass-pill inline-flex items-center gap-1.5 rounded-full border-primary/30 px-2.5 py-0.5 text-[11px] font-semibold text-primary">
+                    <ShieldCheck className="h-3.5 w-3.5" />
+                    {autopilotStatus?.enabled ? 'Armed' : 'Paused'}
+                  </span>
+                  <span className="text-xs text-muted-foreground">
+                    ≥{autopilotStatus?.minMatchScore ?? 80}% Match · {(autopilotStatus?.discoveryIntervalMinutes ?? 120) >= 60 ? `${Math.round((autopilotStatus?.discoveryIntervalMinutes ?? 120) / 60)}h` : `${autopilotStatus?.discoveryIntervalMinutes}m`} Sync · Gemini{' '}
+                    {autopilotStatus?.geminiConfigured ? 'Live' : 'Offline'}
+                  </span>
+                  {autopilotStatus?.nextScheduledRunAt && (
+                    <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+                      <Clock className="h-3 w-3" />
+                      {new Date(autopilotStatus.nextScheduledRunAt).toLocaleTimeString('en-IN', {
+                        timeZone: 'Asia/Kolkata',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      })}{' '}
+                      IST
+                    </span>
+                  )}
+                </div>
+                <p className="text-sm font-semibold text-foreground">
+                  {autopilotStatus?.successfulToday ?? 0} / {autopilotStatus?.dailyApplicationLimit ?? 20} Sent Today
+                  <span className="ml-2 font-normal text-muted-foreground">
+                    ({autopilotStatus?.remainingToday ?? 20} left)
+                  </span>
                 </p>
-              )}
+                <div className="max-w-md pt-0.5">
+                  <Progress
+                    value={Math.min(
+                      100,
+                      Math.round(
+                        ((autopilotStatus?.successfulToday ?? 0) /
+                          Math.max(1, autopilotStatus?.dailyApplicationLimit ?? 20)) *
+                          100
+                      )
+                    )}
+                  />
+                </div>
+                {browserState?.session?.running && (
+                  <p className="text-xs font-medium text-emerald-700 dark:text-emerald-300">
+                    ● Live Chrome Queue ({browserState.session.currentIndex}/
+                    {browserState.session.totalJobs}): {browserState.session.currentStep}
+                  </p>
+                )}
+              </div>
             </div>
             <div className="flex flex-wrap items-center gap-2 shrink-0">
               <Button variant="outline" size="sm" asChild>
@@ -288,14 +333,13 @@ export default function DashboardPage() {
       {/* Profile completion + AI recommendations */}
       <div className="grid gap-5 lg:grid-cols-3">
         <Card className="lg:col-span-1">
-          <CardHeader>
+          <CardHeader className="pb-3">
             <div className="flex items-center justify-between">
               <CardTitle>Profile Completion</CardTitle>
               <Badge variant={(stats?.profileCompletion ?? 0) >= 80 ? 'success' : 'warning'}>
                 {stats?.profileCompletion ?? 0}%
               </Badge>
             </div>
-            <CardDescription>Complete profile & resume for accurate matching.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <Progress value={stats?.profileCompletion ?? 0} />
@@ -311,11 +355,10 @@ export default function DashboardPage() {
         </Card>
 
         <Card className="lg:col-span-2">
-          <CardHeader>
+          <CardHeader className="pb-3">
             <CardTitle className="flex items-center gap-2">
-              <ListChecks className="h-4 w-4 text-primary" /> Recommended Next Steps
+              <ListChecks className="h-4 w-4 text-primary" /> Next Steps
             </CardTitle>
-            <CardDescription>Based on your current profile, resume, and matching openings.</CardDescription>
           </CardHeader>
           <CardContent>
             {data?.aiRecommendations?.length ? (
@@ -323,7 +366,7 @@ export default function DashboardPage() {
                 {data.aiRecommendations.map((rec, i) => (
                   <li
                     key={i}
-                    className="flex items-start gap-2.5 rounded-lg bg-muted/50 px-3 py-2 text-sm text-foreground"
+                    className="glass-pill flex items-start gap-2.5 rounded-2xl px-3.5 py-2.5 text-sm text-foreground"
                   >
                     <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
                     <span>{rec}</span>
@@ -340,12 +383,7 @@ export default function DashboardPage() {
       {/* Recommended jobs */}
       <section className="space-y-4">
         <div className="flex items-center justify-between">
-          <div>
-            <h2 className="text-lg font-semibold">Top Eligible Matches</h2>
-            <p className="text-xs text-muted-foreground">
-              Only jobs passing mandatory degree, graduation batch, and experience checks appear here.
-            </p>
-          </div>
+          <h2 className="text-lg font-semibold">Top Eligible Matches</h2>
           <Button variant="ghost" size="sm" asChild>
             <Link to="/jobs?sortBy=match">View all</Link>
           </Button>
@@ -397,7 +435,7 @@ export default function DashboardPage() {
           <CardContent className="space-y-2.5">
             {data?.upcomingInterviews?.length ? (
               data.upcomingInterviews.map((iv) => (
-                <div key={iv._id} className="rounded-lg border border-border p-3 text-sm">
+                <div key={iv._id} className="glass-pill rounded-2xl p-3 text-sm">
                   <p className="font-semibold">{iv.company}</p>
                   <p className="text-xs text-muted-foreground">
                     {iv.role} · {formatLabel(iv.roundType)}
@@ -423,7 +461,7 @@ export default function DashboardPage() {
           <CardContent className="space-y-2.5">
             {data?.notifications?.length ? (
               data.notifications.slice(0, 4).map((n) => (
-                <div key={n._id} className="rounded-lg bg-muted/40 p-2.5 text-xs">
+                <div key={n._id} className="glass-pill rounded-2xl p-3 text-xs">
                   <p className="font-semibold text-foreground">{n.title}</p>
                   <p className="mt-0.5 text-muted-foreground line-clamp-2">{n.message}</p>
                 </div>

@@ -5,6 +5,7 @@ import { Toaster } from 'sonner';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
 import { ThemeProvider, useTheme } from '@/context/ThemeContext';
 import { AppLayout } from '@/components/AppLayout';
+import { Ambient3DCanvas } from '@/components/Ambient3DCanvas';
 
 import LandingPage from '@/pages/LandingPage';
 import LoginPage from '@/pages/LoginPage';
@@ -63,7 +64,7 @@ function ThemedToaster() {
       position="bottom-right"
       toastOptions={{
         className:
-          'glass-surface !rounded-2xl !border !border-[#536684]/35 dark:!border-[#98A9C4]/35 !text-foreground !shadow-2xl',
+          'glass-surface !rounded-2xl !border !border-white/75 dark:!border-white/20 !text-foreground !shadow-2xl',
       }}
     />
   );
@@ -71,20 +72,108 @@ function ThemedToaster() {
 
 export default function App() {
   React.useEffect(() => {
-    const updateLight = (event: PointerEvent) => {
-      if (event.pointerType === 'touch' || !(event.target instanceof Element)) return;
+    const reducedMotion =
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reducedMotion) return;
+
+    let activeTiltCard: HTMLElement | null = null;
+    let activeMagBtn: HTMLElement | null = null;
+    let rafId: number | null = null;
+    let pendingEvent: PointerEvent | null = null;
+
+    const resetTilt = (el: HTMLElement | null) => {
+      if (!el) return;
+      el.style.removeProperty('--rx');
+      el.style.removeProperty('--ry');
+      el.style.removeProperty('--ty');
+      el.style.removeProperty('--sc');
+    };
+
+    const resetMag = (el: HTMLElement | null) => {
+      if (!el) return;
+      el.style.removeProperty('--bx');
+      el.style.removeProperty('--by');
+    };
+
+    const flush = () => {
+      rafId = null;
+      const event = pendingEvent;
+      if (!event || !(event.target instanceof Element)) return;
+
+      const btn = event.target.closest<HTMLElement>('.btn-3d, .career-primary');
+      if (activeMagBtn && activeMagBtn !== btn) {
+        resetMag(activeMagBtn);
+        activeMagBtn = null;
+      }
+      if (btn) {
+        const bRect = btn.getBoundingClientRect();
+        const dx = ((event.clientX - (bRect.left + bRect.width / 2)) / Math.max(1, bRect.width)) * 7;
+        const dy = ((event.clientY - (bRect.top + bRect.height / 2)) / Math.max(1, bRect.height)) * 5;
+        btn.style.setProperty('--bx', `${dx.toFixed(1)}px`);
+        btn.style.setProperty('--by', `${dy.toFixed(1)}px`);
+        activeMagBtn = btn;
+      }
+
       const card = event.target.closest<HTMLElement>('.glass-card-3d, .career-preview, .career-feature');
+      if (activeTiltCard && activeTiltCard !== card) {
+        resetTilt(activeTiltCard);
+        activeTiltCard = null;
+      }
       if (!card) return;
       const bounds = card.getBoundingClientRect();
-      card.style.setProperty('--light-x', `${event.clientX - bounds.left}px`);
-      card.style.setProperty('--light-y', `${event.clientY - bounds.top}px`);
+      const relX = event.clientX - bounds.left;
+      const relY = event.clientY - bounds.top;
+      card.style.setProperty('--light-x', `${relX.toFixed(1)}px`);
+      card.style.setProperty('--light-y', `${relY.toFixed(1)}px`);
+
+      if (
+        card.classList.contains('glass-card-3d') &&
+        bounds.height <= 430 &&
+        !card.dataset.noTilt &&
+        !card.querySelector('[aria-haspopup="listbox"], input, textarea, select')
+      ) {
+        const px = Math.max(0, Math.min(1, relX / Math.max(1, bounds.width)));
+        const py = Math.max(0, Math.min(1, relY / Math.max(1, bounds.height)));
+        const rx = ((0.5 - py) * 10.5).toFixed(2);
+        const ry = ((px - 0.5) * 10.5).toFixed(2);
+        card.style.setProperty('--rx', `${rx}deg`);
+        card.style.setProperty('--ry', `${ry}deg`);
+        card.style.setProperty('--ty', '-5px');
+        card.style.setProperty('--sc', '1.012');
+        activeTiltCard = card;
+      }
     };
-    document.addEventListener('pointermove', updateLight, { passive: true });
-    return () => document.removeEventListener('pointermove', updateLight);
+
+    const onPointerMove = (event: PointerEvent) => {
+      if (event.pointerType === 'touch') return;
+      pendingEvent = event;
+      if (rafId === null) {
+        rafId = requestAnimationFrame(flush);
+      }
+    };
+
+    const onClear = () => {
+      resetTilt(activeTiltCard);
+      activeTiltCard = null;
+      resetMag(activeMagBtn);
+      activeMagBtn = null;
+    };
+
+    document.addEventListener('pointermove', onPointerMove, { passive: true });
+    document.addEventListener('pointerleave', onClear, { passive: true });
+    window.addEventListener('scroll', onClear, { passive: true });
+    return () => {
+      if (rafId !== null) cancelAnimationFrame(rafId);
+      document.removeEventListener('pointermove', onPointerMove);
+      document.removeEventListener('pointerleave', onClear);
+      window.removeEventListener('scroll', onClear);
+    };
   }, []);
 
   return (
     <ThemeProvider>
+      <Ambient3DCanvas />
       <QueryClientProvider client={queryClient}>
         <AuthProvider>
           <BrowserRouter>

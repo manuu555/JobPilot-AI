@@ -220,7 +220,7 @@ export default function AdminPage() {
             <p className="text-muted-foreground">No scheduler cycles executed in this session yet.</p>
           ) : (
             (sched?.recentRuns || []).slice(0, 6).map((r: any) => (
-              <div key={r._id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border p-3">
+              <div key={r._id} className="glass-pill flex flex-wrap items-center justify-between gap-2 rounded-2xl p-3.5">
                 <div>
                   <p className="font-semibold">
                     {formatLabel(r.trigger)} cycle · {r.sourcesSynced} sources · {r.durationMs} ms
@@ -350,7 +350,7 @@ export default function AdminPage() {
           <CardHeader><CardTitle>Recent Ingestion Logs</CardTitle></CardHeader>
           <CardContent className="space-y-2 text-xs">
             {(logsData?.logs || []).slice(0, 8).map((l) => (
-              <div key={l._id} className="flex items-center justify-between rounded-lg border border-border p-3">
+              <div key={l._id} className="glass-pill flex items-center justify-between rounded-2xl p-3.5">
                 <div>
                   <p className="font-semibold">{l.sourceName}</p>
                   <p className="text-muted-foreground">
@@ -373,7 +373,7 @@ export default function AdminPage() {
           </CardHeader>
           <CardContent className="space-y-2 text-xs">
             {(usersData?.users || []).map((u) => (
-              <div key={u.id} className="flex items-center justify-between rounded-lg border border-border p-3">
+              <div key={u.id} className="glass-pill flex items-center justify-between rounded-2xl p-3.5">
                 <div>
                   <p className="font-semibold">{u.name}</p>
                   <p className="text-muted-foreground">{u.email}</p>

@@ -259,8 +259,8 @@ export default function OnboardingPage() {
                       onClick={() => setForm({ ...form, targetRoles: toggleItem(form.targetRoles, r) })}
                       className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
                         form.targetRoles.includes(r)
-                          ? 'border-primary bg-primary text-primary-foreground'
-                          : 'border-border bg-card text-muted-foreground hover:bg-muted'
+                          ? 'border-primary bg-primary text-primary-foreground shadow-sm'
+                          : 'glass-pill text-muted-foreground hover:text-foreground'
                       }`}
                     >
                       {r}
@@ -278,8 +278,8 @@ export default function OnboardingPage() {
                       onClick={() => setForm({ ...form, preferredCities: toggleItem(form.preferredCities, c) })}
                       className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
                         form.preferredCities.includes(c)
-                          ? 'border-primary bg-primary text-primary-foreground'
-                          : 'border-border bg-card text-muted-foreground hover:bg-muted'
+                          ? 'border-primary bg-primary text-primary-foreground shadow-sm'
+                          : 'glass-pill text-muted-foreground hover:text-foreground'
                       }`}
                     >
                       {c}
@@ -298,8 +298,8 @@ export default function OnboardingPage() {
                         onClick={() => setForm({ ...form, workModes: toggleItem(form.workModes, m) })}
                         className={`rounded-lg border px-3 py-1.5 text-xs font-medium capitalize ${
                           form.workModes.includes(m)
-                            ? 'border-primary bg-primary/10 text-primary'
-                            : 'border-border bg-card text-muted-foreground'
+                            ? 'border-primary bg-primary/15 text-primary'
+                            : 'glass-pill text-muted-foreground'
                         }`}
                       >
                         {m}
@@ -317,7 +317,7 @@ export default function OnboardingPage() {
 
           {step === 4 && (
             <div className="space-y-4">
-              <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-border bg-muted/30 p-8 text-center transition-colors hover:border-primary/60">
+              <label className="glass-pill flex cursor-pointer flex-col items-center justify-center rounded-2xl border-dashed p-8 text-center transition-all hover:border-primary/60">
                 <Upload className="h-8 w-8 text-primary" />
                 <p className="mt-2 text-sm font-medium">
                   {resumeFile ? resumeFile.name : 'Click to upload your PDF or DOCX resume (optional)'}

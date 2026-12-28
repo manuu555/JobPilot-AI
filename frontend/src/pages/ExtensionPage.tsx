@@ -41,29 +41,29 @@ export default function ExtensionPage() {
           <div className="glass-pill flex items-start gap-2.5 rounded-xl p-3">
             <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
             <div>
-              <p className="font-semibold text-foreground">Auto-Fill on Page Load</p>
-              <p className="mt-0.5">Name, email, phone, location, LinkedIn, GitHub, portfolio, college, degree, batch, CGPA, cover letter &amp; dropdowns fill automatically.</p>
+              <p className="font-semibold text-foreground">Auto-Fill Profile &amp; Answers</p>
+              <p className="mt-0.5">Fills personal, education, links, dropdowns, and resume-backed answers.</p>
             </div>
           </div>
-          <div className="glass-pill flex items-start gap-2.5 rounded-xl p-3">
+          <div className="glass-pill flex items-start gap-2.5 rounded-2xl p-3">
             <FileUp className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
             <div>
-              <p className="font-semibold text-foreground">Auto-Attach Resume PDF/DOCX</p>
-              <p className="mt-0.5">Fetches your decrypted primary resume from JobPilot AI and attaches it directly to the form's file input.</p>
+              <p className="font-semibold text-foreground">Auto-Attach Resume</p>
+              <p className="mt-0.5">Attaches your approved PDF/DOCX resume directly to file upload fields.</p>
             </div>
           </div>
-          <div className="glass-pill flex items-start gap-2.5 rounded-xl p-3">
+          <div className="glass-pill flex items-start gap-2.5 rounded-2xl p-3">
             <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
             <div>
-              <p className="font-semibold text-foreground">Auto-Generate Application Answers</p>
-              <p className="mt-0.5">Open-ended questions ("Why join?", "Describe a project", "Skills") are drafted automatically from your real profile &amp; filled in. Legal/demographic questions stay amber for you.</p>
+              <p className="font-semibold text-foreground">Safe Pause &amp; Confirm</p>
+              <p className="mt-0.5">Pauses cleanly on OTP, CAPTCHA, or legal checkboxes; syncs real receipts.</p>
             </div>
           </div>
-          <div className="glass-pill flex items-start gap-2.5 rounded-xl p-3">
+          <div className="glass-pill flex items-start gap-2.5 rounded-2xl p-3">
             <MailCheck className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
             <div>
-              <p className="font-semibold text-foreground">Auto-Confirm Sync</p>
-              <p className="mt-0.5">Detects real "Thank you for applying" receipt pages and automatically marks the application Applied in JobPilot.</p>
+              <p className="font-semibold text-foreground">Status Tracking</p>
+              <p className="mt-0.5">Updates JobPilot automatically after genuine employer confirmation.</p>
             </div>
           </div>
         </CardContent>
@@ -79,8 +79,8 @@ export default function ExtensionPage() {
             <li>Open <code>chrome://extensions</code> in Chrome, Edge, or Brave.</li>
             <li>Toggle <strong>Developer mode</strong> ON (top right).</li>
             <li>Click <strong>Load unpacked</strong> and select the <code>browser-extension/</code> folder.</li>
-            <li>Click the extension icon → <strong>Configure API &amp; Token →</strong>, paste the API URL &amp; Session Token below, keep <strong>Auto-Fill &amp; Attach Resume on Page Load</strong> checked, and click <strong>Save Connection</strong>.</li>
-            <li>Click the extension icon → toggle <strong>Permitted Auto-Submit (Opt-In)</strong> ON, and click <strong>Start Auto-Apply Queue</strong> — it opens your prepared jobs one-by-one, fills fields + exact Gemini resume answers, attaches your PDF, submits when blocker-free, and auto-advances on confirmation!</li>
+            <li>Click the extension icon, paste the API URL &amp; Session Token below, and click <strong>Save Connection</strong>.</li>
+            <li>Toggle <strong>Permitted Auto-Submit</strong> if desired and click <strong>Start Auto-Apply Queue</strong>.</li>
           </ol>
 
           <div className="flex flex-wrap items-center gap-2 pt-2">

@@ -95,8 +95,8 @@ export function Logo({
         {/* Forward pilot chevron */}
         <path
           d="M23.5 5.2L31.2 4.6L29.1 12.1L26.9 8.7L23.5 5.2Z"
-          fill="#4B82FF"
-          stroke="#DCE3EF"
+          className="fill-blue-600 dark:fill-teal-400"
+          stroke="#ffffff"
           strokeWidth="0.9"
           strokeLinejoin="round"
         />
@@ -114,7 +114,7 @@ export function Logo({
       <span className="flex flex-col leading-none">
         <span className={cn('flex items-center gap-1.5 font-bold tracking-tight', sizes.title, txtTone)}>
           <span>JobPilot</span>
-          <span className="rounded-md bg-gradient-to-b from-[#4F84FF] to-[#2C5FD6] px-1.5 py-0.5 text-[0.72em] font-extrabold tracking-wide text-white shadow-sm">
+          <span className="rounded-md bg-gradient-to-b from-blue-500 to-blue-700 px-1.5 py-0.5 text-[0.72em] font-extrabold tracking-wide text-white shadow-sm dark:from-teal-400 dark:to-teal-600 dark:text-slate-950">
             AI
           </span>
         </span>

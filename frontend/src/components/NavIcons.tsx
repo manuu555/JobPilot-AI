@@ -15,30 +15,30 @@ interface SapphireIconOrbProps {
 
 const TONE_CLASSES: Record<SapphireTone, string> = {
   obsidian: [
-    'border-[#536684]/35 bg-gradient-to-br from-[#1E263B] via-[#171E31] to-[#111522] text-[#DCE3EF]',
-    'shadow-[0_10px_22px_-10px_rgba(17,21,34,0.65),inset_0_1px_0_rgba(220,227,239,0.28)]',
-    'dark:border-[#98A9C4]/35 dark:from-[#303D59]/85 dark:via-[#1E263B] dark:to-[#111522] dark:text-[#DCE3EF]',
+    'border-slate-900/20 bg-gradient-to-br from-slate-800 via-slate-900 to-slate-950 text-slate-100',
+    'shadow-[0_10px_22px_-10px_rgba(15,23,42,0.55),inset_0_1.2px_0_rgba(255,255,255,0.34)]',
+    'dark:border-white/20 dark:from-slate-700/80 dark:via-slate-900 dark:to-black dark:text-slate-100',
   ].join(' '),
   indigo: [
-    'border-[#4B82FF]/45 bg-gradient-to-br from-[#4F84FF] via-[#3057B8] to-[#1E263B] text-white',
-    'shadow-[0_10px_24px_-8px_rgba(51,102,226,0.58),inset_0_1px_0_rgba(255,255,255,0.45)]',
-    'dark:border-[#80AAFF]/45 dark:from-[#4B82FF]/90 dark:via-[#303D59] dark:to-[#1E263B] dark:text-[#DCE3EF]',
+    'border-blue-400/45 bg-gradient-to-br from-blue-500 via-blue-600 to-indigo-700 text-white',
+    'shadow-[0_10px_24px_-8px_rgba(37,99,235,0.48),inset_0_1.5px_0_rgba(255,255,255,0.55)]',
+    'dark:border-teal-300/45 dark:from-teal-400/90 dark:via-teal-600/85 dark:to-slate-900 dark:text-white dark:shadow-[0_10px_24px_-8px_rgba(45,212,191,0.42),inset_0_1.5px_0_rgba(255,255,255,0.4)]',
   ].join(' '),
   steel: [
-    'border-[#536684]/30 bg-gradient-to-br from-[#DCE3EF] via-[#BAC7DC] to-[#8EA1BE] text-[#111522]',
-    'shadow-[0_8px_20px_-10px_rgba(30,38,59,0.35),inset_0_1px_0_rgba(255,255,255,0.85)]',
-    'dark:border-[#98A9C4]/35 dark:from-[#536684]/85 dark:via-[#303D59] dark:to-[#1E263B] dark:text-[#DCE3EF]',
+    'border-white/85 bg-gradient-to-br from-white via-sky-50 to-slate-200/90 text-slate-800',
+    'shadow-[0_8px_20px_-10px_rgba(15,23,42,0.22),inset_0_1.5px_0_rgba(255,255,255,0.95)]',
+    'dark:border-white/20 dark:from-slate-600/75 dark:via-slate-800/90 dark:to-slate-950 dark:text-teal-200',
   ].join(' '),
   frost: [
-    'border-white/80 bg-gradient-to-br from-[#FFFFFF] via-[#E9EFF8] to-[#CFD9E8] text-[#1E263B]',
-    'shadow-[0_8px_20px_-10px_rgba(17,21,34,0.24),inset_0_1px_0_rgba(255,255,255,0.95)]',
-    'dark:border-[#DCE3EF]/35 dark:from-[#98A9C4]/35 dark:via-[#303D59]/85 dark:to-[#1E263B] dark:text-[#DCE3EF]',
+    'border-white/95 bg-gradient-to-br from-white via-white to-sky-100/85 text-blue-700',
+    'shadow-[0_8px_20px_-10px_rgba(15,23,42,0.18),inset_0_1.5px_0_rgba(255,255,255,1)]',
+    'dark:border-teal-200/30 dark:from-teal-400/20 dark:via-slate-800/90 dark:to-slate-950 dark:text-teal-200',
   ].join(' '),
 };
 
 /**
- * Dual-tone hardware-glass orbital surface aligned with the
- * #111522 -> #1E263B -> #303D59 -> #536684 -> #98A9C4 -> #DCE3EF Sapphire Liquid Glass palette.
+ * Dual-tone 3D hardware-glass orbital surface with reflective dome highlight
+ * and crisp edge thickness aligned with Light Azure & Dark Smoked Crystal themes.
  */
 export function SapphireIconOrb({
   children,
@@ -48,16 +48,22 @@ export function SapphireIconOrb({
   return (
     <span
       className={cn(
-        'relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-[12px] border backdrop-blur-md transition-transform duration-200',
+        'relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-[13px] border backdrop-blur-md transition-all duration-200',
+        'shadow-[0_10px_20px_-8px_rgba(15,23,42,0.35),inset_0_1.5px_0_rgba(255,255,255,0.72),inset_0_-2px_0_rgba(0,0,0,0.18)]',
+        'dark:shadow-[0_12px_24px_-8px_rgba(0,0,0,0.82),inset_0_1.5px_0_rgba(255,255,255,0.32),inset_0_-2px_0_rgba(0,0,0,0.45)]',
         TONE_CLASSES[tone],
         className
       )}
     >
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-1 top-0.5 h-[42%] rounded-full bg-gradient-to-b from-white/35 to-transparent"
+        className="pointer-events-none absolute inset-x-1 top-0.5 h-[44%] rounded-full bg-gradient-to-b from-white/45 to-transparent"
       />
-      <span className="relative z-10 flex items-center justify-center">
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 rounded-[inherit] ring-1 ring-inset ring-white/25 dark:ring-white/15"
+      />
+      <span className="relative z-10 flex items-center justify-center drop-shadow-[0_1px_2px_rgba(0,0,0,0.22)]">
         {children}
       </span>
     </span>

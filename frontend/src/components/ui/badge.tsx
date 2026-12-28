@@ -3,24 +3,24 @@ import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '@/lib/utils';
 
 const badgeVariants = cva(
-  'inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-medium transition-colors',
+  'inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-medium backdrop-blur-sm transition-colors shadow-[inset_0_1px_0_rgba(255,255,255,0.45)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.16)]',
   {
     variants: {
       variant: {
         default:
-          'border-[#3B74EE]/30 bg-[#4B82FF]/12 text-[#1E3F99] dark:border-[#70A0FF]/35 dark:bg-[#4B82FF]/20 dark:text-[#DCE3EF]',
+          'border-primary/30 bg-primary/12 text-primary dark:border-teal-300/35 dark:bg-teal-400/15 dark:text-teal-200',
         secondary:
-          'border-[#536684]/22 bg-[#DCE3EF]/80 text-[#1E263B] dark:border-[#98A9C4]/25 dark:bg-[#303D59]/75 dark:text-[#DCE3EF]',
+          'border-white/75 bg-white/65 text-slate-800 dark:border-white/15 dark:bg-white/10 dark:text-slate-100',
         outline:
-          'border-[#536684]/25 bg-white/80 text-[#1E263B] dark:border-[#98A9C4]/30 dark:bg-[#1E263B]/75 dark:text-[#DCE3EF]',
+          'border-slate-900/15 bg-white/70 text-slate-800 dark:border-white/20 dark:bg-slate-900/55 dark:text-slate-100',
         success:
-          'border-emerald-600/25 bg-emerald-500/12 text-emerald-800 dark:border-emerald-400/35 dark:bg-emerald-500/15 dark:text-emerald-200',
+          'border-emerald-600/30 bg-emerald-500/14 text-emerald-800 dark:border-emerald-300/35 dark:bg-emerald-400/15 dark:text-emerald-200',
         warning:
-          'border-amber-600/25 bg-amber-500/12 text-amber-800 dark:border-amber-400/35 dark:bg-amber-500/15 dark:text-amber-200',
+          'border-amber-600/30 bg-amber-500/14 text-amber-800 dark:border-amber-300/35 dark:bg-amber-400/15 dark:text-amber-200',
         danger:
-          'border-rose-600/25 bg-rose-500/12 text-rose-800 dark:border-rose-400/35 dark:bg-rose-500/15 dark:text-rose-200',
+          'border-rose-600/30 bg-rose-500/14 text-rose-800 dark:border-rose-300/35 dark:bg-rose-400/15 dark:text-rose-200',
         violet:
-          'border-[#4B82FF]/35 bg-[#303D59]/12 text-[#1E263B] dark:border-[#98A9C4]/40 dark:bg-[#4B82FF]/22 dark:text-[#DCE3EF]',
+          'border-indigo-500/30 bg-indigo-500/12 text-indigo-800 dark:border-teal-300/35 dark:bg-teal-400/15 dark:text-teal-200',
       },
     },
     defaultVariants: {

@@ -10,13 +10,13 @@ const buttonVariants = cva(
       variant: {
         default: 'btn-3d font-semibold',
         secondary:
-          'glass-pill text-foreground hover:border-primary/45 hover:bg-primary/10',
+          'glass-pill text-foreground hover:border-primary/45 hover:bg-primary/10 dark:hover:border-teal-300/40 dark:hover:bg-teal-400/12',
         outline:
-          'glass-pill text-foreground hover:border-primary/50 hover:text-primary',
-        ghost: 'hover:bg-foreground/10 text-foreground',
+          'glass-pill text-foreground hover:border-primary/50 hover:text-primary dark:hover:border-teal-300/45 dark:hover:text-teal-200',
+        ghost: 'hover:bg-foreground/10 dark:hover:bg-white/10 text-foreground',
         destructive:
           'bg-destructive text-destructive-foreground shadow-[0_8px_18px_-8px_rgba(220,38,38,0.55)] hover:opacity-95',
-        accent: 'bg-accent text-accent-foreground border border-primary/25 hover:opacity-95',
+        accent: 'glass-pill border-primary/30 bg-primary/12 text-primary dark:border-teal-300/35 dark:bg-teal-400/15 dark:text-teal-200 hover:opacity-95',
       },
       size: {
         default: 'h-9 px-4 py-2',

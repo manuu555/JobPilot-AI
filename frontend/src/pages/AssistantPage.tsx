@@ -153,9 +153,9 @@ export default function AssistantPage() {
               key={tpl.id}
               type="button"
               onClick={() => applyTemplate(tpl)}
-              className={`glass-card-3d text-left rounded-[22px] p-4 transition-all ${
+              className={`glass-card-3d text-left rounded-[24px] p-4 transition-all ${
                 active
-                  ? 'ring-2 ring-[#98A9C4]/70 border-[#DCE3EF]/50 shadow-[0_18px_36px_-14px_rgba(48,61,89,0.75)]'
+                  ? 'ring-2 ring-primary/60 border-primary/50 shadow-lg dark:ring-teal-300/60 dark:border-teal-300/45'
                   : ''
               }`}
             >

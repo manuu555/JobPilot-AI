@@ -1,40 +1,26 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useContext, useEffect } from 'react';
 
-type Theme = 'light' | 'dark';
+type Theme = 'light';
 
 const ThemeContext = createContext<{
   theme: Theme;
   toggleTheme: () => void;
-}>({ theme: 'dark', toggleTheme: () => {} });
+}>({ theme: 'light', toggleTheme: () => {} });
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [theme, setTheme] = useState<Theme>(() => {
-    try {
-      const saved = localStorage.getItem('jobpilot_theme') as Theme | null;
-      if (saved === 'dark' || saved === 'light') return saved;
-      return 'dark';
-    } catch {
-      return 'dark';
-    }
-  });
-
   useEffect(() => {
     const root = document.documentElement;
-    root.classList.toggle('dark', theme === 'dark');
+    root.classList.remove('dark');
+    root.style.colorScheme = 'light';
     try {
-      localStorage.setItem('jobpilot_theme', theme);
+      localStorage.setItem('jobpilot_theme', 'light');
     } catch {
       // ignore
     }
-  }, [theme]);
+  }, []);
 
   return (
-    <ThemeContext.Provider
-      value={{
-        theme,
-        toggleTheme: () => setTheme((prev) => (prev === 'light' ? 'dark' : 'light')),
-      }}
-    >
+    <ThemeContext.Provider value={{ theme: 'light', toggleTheme: () => {} }}>
       {children}
     </ThemeContext.Provider>
   );

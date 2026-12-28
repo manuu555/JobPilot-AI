@@ -125,7 +125,7 @@ export default function InterviewsPage() {
                     </h4>
                     <div className="space-y-2.5">
                       {iv.technicalQuestions.map((q: any, idx: number) => (
-                        <div key={idx} className="rounded-lg border border-border p-3 text-xs">
+                        <div key={idx} className="glass-pill rounded-2xl p-3.5 text-xs">
                           <Badge variant="outline" className="mb-1.5">{q.topic}</Badge>
                           <p className="font-semibold text-foreground">{q.question}</p>
                           <p className="mt-1 text-muted-foreground">{q.sampleAnswer}</p>
@@ -141,7 +141,7 @@ export default function InterviewsPage() {
                     </h4>
                     <div className="space-y-2">
                       {iv.hrQuestions.map((q: any, idx: number) => (
-                        <div key={idx} className="rounded-lg bg-muted/40 p-3 text-xs">
+                        <div key={idx} className="glass-pill rounded-2xl p-3.5 text-xs">
                           <p className="font-semibold">{q.question}</p>
                           <p className="mt-1 text-muted-foreground">{q.sampleAnswer}</p>
                         </div>
